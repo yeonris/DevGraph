@@ -1,0 +1,146 @@
+# dev_task_graph
+
+Reusable, local-first goal-constrained development workflow for any Git project.
+The package does not call an LLM or execute development automatically. It
+generates the next bounded instruction for an agent, records actual outcomes,
+and audits tracked-file scope against the task's baseline commit.
+
+## Install (Python 3.10+ and Git)
+
+From the source directory:
+
+```sh
+python3 -m pip install -e .
+dev-task --version
+```
+
+For an isolated environment, use `python3 -m venv .venv` followed by
+`.venv/bin/python -m pip install -e .`; invoke `.venv/bin/dev-task` by its
+absolute path when working in another repository. Runtime dependencies are
+standard library only. Building/installing requires setuptools. Alternatively,
+without installation, set PYTHONPATH to this source directory and run
+`python3 -m dev_task_graph --project /absolute/project/path brief`.
+
+## Bootstrap a new project
+
+1. Use a Git repository with an existing baseline commit and a clean working tree.
+   The tool never initializes Git, stages changes, commits, or pushes automatically.
+2. Copy [examples/plan.json](examples/plan.json) to a file outside the target
+   repository (or commit the plan inside it). Replace the example mission, ordered
+   root objectives, task titles, dependency IDs, exact allowed file paths, and
+   acceptance criteria with the project's real requirements.
+3. Run:
+
+```sh
+dev-task --project /absolute/project/path init --plan /absolute/project-plan.json
+```
+
+Review the generated graph, contracts, roadmap, and appended AGENTS.md
+instructions. Commit only the intended tracking files. Existing tracking files
+are not overwritten by init. If the project already has a tracking system,
+do not run init over it; migration must preserve its real history.
+
+Each task ID uses its root's stable ID and a numeric child path (P01.01,
+P01.01.01, etc.). Dependencies may cross roots. A parent's own status describes
+its own deliverable, not automatic completion of its children. Counts include
+all tracked nodes and are not estimates of effort or production readiness.
+
+## Agent workflow
+
+Run the commands with --project when outside the project root:
+
+```sh
+dev-task status
+dev-task next
+dev-task brief
+dev-task begin
+# Implement the returned contract only.
+# Write docs/RUN_example.md with one actual result per acceptance ID.
+dev-task check
+# Commit scoped implementation and evidence with Git.
+dev-task finish verified --report docs/RUN_example.md --note "Actual outcome"
+# Review and commit the regenerated graph/views before another begin.
+dev-task validate
+```
+
+Use the actual result: verified (all PASS), implemented (some NOT_RUN, no FAIL),
+failed (at least one FAIL), blocked (NOT_RUN and no FAIL). A result requires a
+changed, committed report. For implementation/verification a scoped feature or
+test change is required unless the contract explicitly declares verification_only.
+Report syntax: `- A1: PASS — command and actual observed result`.
+Each criterion must appear exactly once. The tool checks evidence references
+and result format, not whether a claimed measurement is true.
+
+An unfinished or failed actionable task remains eligible; a dependency-ready
+blocked highest-priority task or blocked explicit focus stops selection.
+Tasks with unresolved prerequisites are not actionable. Explicit focus can
+select an actionable node with a recorded reason, only as an authorized
+planning decision outside an active session.
+
+## Expand the graph
+
+Prepare a contract JSON file containing goal, steps, acceptance (A1, A2...),
+paths, read, exclude, and optional verification_only. Use a clean tree and
+no active task:
+
+```sh
+dev-task add --parent P01.01 --title "Handle missing config" --note "Required to satisfy the original mission" --contract /tmp/child-contract.json --requires P01.01
+dev-task focus P01.01.01 --reason "User-approved follow-up"
+```
+
+Review and commit after each planning change before issuing the next command.
+After resolving a concrete blocker, use `dev-task retry P01.01 --reason "Observed blocker resolved"` and commit the recorded decision. An unused session can be released with `dev-task cancel` only if HEAD and the clean tree are unchanged.
+
+The focus command is not a license for agents to change priorities. Do not
+change root objectives or mission without explicit approval. The current
+version does not provide an automatic mission migration or history rewrite.
+
+## Data and visualizations
+
+```text
+target-project/
+  AGENTS.md
+  tracking/
+    project.json        fixed project identity, mission, root order
+    graph.json          tasks, dependency edges, outcomes and history
+    contracts.json      bounded implementation instructions
+    index.html          interactive tree with search/filter/dependencies
+    tree.svg            full hierarchy diagram
+  docs/
+    ROADMAP.md
+    DEVELOPMENT_GRAPH.md
+    NEXT_TASK.md
+    RUN_*.md            committed actual evidence
+```
+
+Open tracking/index.html in a browser; no local web server needed. The
+Mermaid view contains hierarchy and dependency edges. SVG shows hierarchy.
+The engine is installed once, not copied into each consuming repository.
+
+## Isolation and limitations
+
+- One active session per Git worktree, stored at a worktree-specific Git path.
+  Separate nested projects have separate graphs; use separate clean worktrees
+  for parallel tasks. Begin refuses dirty worktrees.
+- Session captures branch, baseline and graph/contract hashes. Check includes
+  working tree, staged, untracked nonignored paths and committed path changes
+  since the baseline. It rejects edits outside the selected project's scope.
+- Exact relative file allowlists; no glob expansion. Planning/control paths
+  are protected. The code does not enforce OS permissions or prevent changes
+  before they happen, inspect ignored files or external tools, or authenticate
+  user approvals. An agent with unrestricted filesystem access can bypass it.
+- No background daemon, scheduler, hosted service, autonomous LLM calls, remote
+  upload or Git push. The agent must invoke the commands and follow the
+  project's AGENTS.md. History starts from initialization, not invented
+  historical transitions. Generated views are deterministic for unchanged data.
+- Existing game repositories still use their original local tracking engines.
+  This standalone package is a reusable source, not a migration of those
+  projects. Do not run two trackers concurrently in the same worktree.
+
+## Developer tests
+
+```sh
+python3 -B -m unittest discover -s tests -v
+```
+
+Tests use disposable Git repositories, not actual game repositories.

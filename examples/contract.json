@@ -1,0 +1,23 @@
+{
+  "goal": "Handle absent configuration using an explicit documented default.",
+  "steps": [
+    "Read the existing config loader and defaults.",
+    "Add the missing-config branch and focused tests."
+  ],
+  "acceptance": [
+    {
+      "id": "A1",
+      "text": "Missing configuration follows the documented default and invalid supplied values remain rejected."
+    }
+  ],
+  "paths": [
+    "src/config.py",
+    "tests/test_config.py"
+  ],
+  "read": [
+    "README.md"
+  ],
+  "exclude": [
+    "No new configuration framework or deployment changes."
+  ]
+}

@@ -1,0 +1,74 @@
+{
+  "name": "Example service",
+  "mission": "Deliver a small locally runnable service with validated configuration and a documented health check.",
+  "roots": [
+    "Validated configuration",
+    "Service behavior"
+  ],
+  "tasks": [
+    {
+      "id": "P01.01",
+      "title": "Load and validate config",
+      "summary": "Implement configuration parsing before service startup.",
+      "requires": [],
+      "contract": {
+        "goal": "Load valid settings and reject invalid input.",
+        "steps": [
+          "Inspect existing config entrypoint.",
+          "Implement minimal validation and focused tests."
+        ],
+        "acceptance": [
+          {
+            "id": "A1",
+            "text": "Valid and invalid configuration tests pass."
+          },
+          {
+            "id": "A2",
+            "text": "Existing startup behavior is preserved."
+          }
+        ],
+        "paths": [
+          "src/config.py",
+          "tests/test_config.py"
+        ],
+        "read": [
+          "README.md"
+        ],
+        "exclude": [
+          "No database, web framework, or deployment changes."
+        ]
+      }
+    },
+    {
+      "id": "P02.01",
+      "title": "Local health check",
+      "summary": "Expose a minimal health check after configuration validation.",
+      "requires": [
+        "P01.01"
+      ],
+      "contract": {
+        "goal": "Expose a local health check in the existing service.",
+        "steps": [
+          "Reuse existing service entrypoint.",
+          "Exercise the endpoint locally."
+        ],
+        "acceptance": [
+          {
+            "id": "A1",
+            "text": "Actual local response and failure case are observed."
+          }
+        ],
+        "paths": [
+          "src/service.py",
+          "tests/test_service.py"
+        ],
+        "read": [
+          "README.md"
+        ],
+        "exclude": [
+          "No public deployment or unrelated endpoints."
+        ]
+      }
+    }
+  ]
+}
