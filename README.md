@@ -144,3 +144,7 @@ python3 -B -m unittest discover -s tests -v
 ```
 
 Tests use disposable Git repositories, not actual game repositories.
+
+## Future extensions
+
+See [proposed extension backlog](docs/FUTURE_EXTENSIONS.md). These proposals are not active implementation tasks.
