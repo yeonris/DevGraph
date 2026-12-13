@@ -46,3 +46,34 @@ existing tracking-file collisions. No external LLM API integration, automatic
 task execution, Git push, tamper-proof authority, cryptographic authorization,
 or independent verification of asserted evidence is included. Local users
 remain responsible for task plan review, actual testing, and Git commits.
+
+## v0.2.0 optional foreground supervisor
+
+Added orchestrator.py, explicit run --execute mode and delivery-check
+--through. Manual mode is unchanged. The supervisor owns scoped local Git
+commits, checks the real graph and contract/session state after each worker
+exit, retries absent/invalid evidence within bounded budgets, and stops at
+the requested milestone or a specific incomplete reason. It never infers
+success from a worker's normal exit or natural-language summary.
+
+Observed local verification:
+- 20/20 Python unittest cases passed (6 original workflow cases and 14
+  supervisor cases). Coverage includes premature exit, multi-node
+  completion, target boundary, retry/resume, failed and blocked outcomes,
+  invalid evidence, timeout, nonzero worker exit, bounded output,
+  scope/contract violations, unauthorized worker commit and lock.
+- Editable offline installation upgraded the package to 0.2.0.
+- Installed CLI smoke test in a disposable Git project: plan-only did not
+  invoke the worker, initial delivery-check returned 1, first worker
+  invocation returned 0 without evidence, and supervisor retried.
+  Two actual toy feature implementations then ran 5/5 local unit tests.
+  Three worker invocations, two verified nodes, two audited evidence pairs,
+  successful final delivery-check and clean working tree. The temporary
+  repository was removed. The worker was deterministic Python, not an LLM.
+- Local Claude Code executable and help flags were inspected only. No
+  authenticated Claude or Codex development request was made, no credentials
+  were modified, and no live billing or Studio access was tested.
+- No existing game repository was modified or migrated in this release.
+
+See ORCHESTRATOR.md for opt-in usage, local commit authorization,
+POSIX process cleanup limitations, budget semantics and recovery.

@@ -1,9 +1,10 @@
 # dev_task_graph
 
 Reusable, local-first goal-constrained development workflow for any Git project.
-The package does not call an LLM or execute development automatically. It
-generates the next bounded instruction for an agent, records actual outcomes,
-and audits tracked-file scope against the task's baseline commit.
+The default manual workflow does not launch an LLM. It generates a bounded
+directive, records outcomes, and audits tracked-file scope. Version 0.2.0
+also provides an explicitly enabled foreground supervisor that invokes a
+user-configured coding agent until the requested milestone or a bounded stop.
 
 ## Install (Python 3.10+ and Git)
 
@@ -24,7 +25,8 @@ without installation, set PYTHONPATH to this source directory and run
 ## Bootstrap a new project
 
 1. Use a Git repository with an existing baseline commit and a clean working tree.
-   The tool never initializes Git, stages changes, commits, or pushes automatically.
+   Initialization and manual mode do not initialize Git, stage, commit or push.
+   Only the opt-in execution mode makes local scoped commits.
 2. Copy [examples/plan.json](examples/plan.json) to a file outside the target
    repository (or commit the plan inside it). Replace the example mission, ordered
    root objectives, task titles, dependency IDs, exact allowed file paths, and
@@ -76,6 +78,31 @@ blocked highest-priority task or blocked explicit focus stops selection.
 Tasks with unresolved prerequisites are not actionable. Explicit focus can
 select an actionable node with a recorded reason, only as an authorized
 planning decision outside an active session.
+
+## Optional continuous execution
+
+```sh
+dev-task delivery-check --through P03
+dev-task run --through P03
+```
+
+The first command checks the complete milestone, and the second is a plan-only
+preview. To launch an actual trusted CLI worker and allow local scoped commits,
+supply an explicit command and `--execute`:
+
+```sh
+dev-task run --through P03 --execute \
+  --agent-command-json '["claude","-p","--permission-mode","acceptEdits","--max-budget-usd","2"]' \
+  --max-rounds 12 --max-attempts 3 --timeout 900 --max-seconds 3600
+```
+
+The agent must already be installed, authorized and configured with the
+required tools. The example's provider-specific budget is per invocation,
+not a total cost guarantee. No live Claude or Codex request is made during
+package tests. The controller retries premature exits, preserves failed and
+blocked results, and stops at the requested objective, a documented blocker,
+or a configured execution limit. Read [the supervisor guide](docs/ORCHESTRATOR.md)
+before enabling execution.
 
 ## Expand the graph
 
@@ -129,10 +156,10 @@ The engine is installed once, not copied into each consuming repository.
   are protected. The code does not enforce OS permissions or prevent changes
   before they happen, inspect ignored files or external tools, or authenticate
   user approvals. An agent with unrestricted filesystem access can bypass it.
-- No background daemon, scheduler, hosted service, autonomous LLM calls, remote
-  upload or Git push. The agent must invoke the commands and follow the
-  project's AGENTS.md. History starts from initialization, not invented
-  historical transitions. Generated views are deterministic for unchanged data.
+- No persistent daemon, hosted service, automatic remote upload or Git push.
+  Manual mode is unchanged; optional foreground execution is bounded and
+  requires an explicitly configured executable and local commit permission.
+  History starts from initialization. Generated views remain deterministic.
 - Existing game repositories still use their original local tracking engines.
   This standalone package is a reusable source, not a migration of those
   projects. Do not run two trackers concurrently in the same worktree.

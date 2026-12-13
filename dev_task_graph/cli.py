@@ -1,4 +1,4 @@
-"""Portable CLI. No LLM API, runtime dependencies, Git commit, or network access."""
+"""Portable CLI. Manual mode is default; agent execution is explicit opt-in."""
 import argparse
 import json
 import re
@@ -7,6 +7,7 @@ from pathlib import Path
 from . import development_graph as graph
 from . import task_directive as task
 from . import __version__
+from . import orchestrator as orch
 
 CONFIG="tracking/project.json"
 VIEWS=("docs/DEVELOPMENT_GRAPH.md","docs/NEXT_TASK.md","tracking/index.html","tracking/tree.svg")
@@ -79,6 +80,10 @@ report the blocker rather than fabricate results. Dirty worktrees must be
 reconciled by their owner; never discard unrelated changes. This is a local
 Git scope and evidence-format guard, not a sandbox, independent test verifier,
 or permission to change external systems.
+
+The optional foreground supervisor is enabled only by a user-authorized
+run --execute invocation. An individual task outcome is not a milestone
+completion. Read the package supervisor guide before using that mode.
 """
 
 def init(root,plan):
@@ -139,6 +144,17 @@ def parser():
     a=sub.add_parser("focus");a.add_argument("id");a.add_argument("--reason",required=True)
     a=sub.add_parser("retry");a.add_argument("id");a.add_argument("--reason",required=True)
     sub.add_parser("cancel")
+    d=sub.add_parser("delivery-check",help="Check an explicit milestone without running an agent")
+    d.add_argument("--through",required=True)
+    r=sub.add_parser("run",help="Plan or explicitly execute a bounded foreground agent loop")
+    r.add_argument("--through",required=True)
+    r.add_argument("--execute",action="store_true",help="Opt in to launching the agent and making local scoped commits")
+    r.add_argument("--agent-command-json",help="Trusted executable argv JSON; prompt is supplied on stdin")
+    r.add_argument("--max-rounds",type=int,default=12)
+    r.add_argument("--max-attempts",type=int,default=3)
+    r.add_argument("--timeout",type=int,default=900,help="Maximum seconds per invocation")
+    r.add_argument("--max-seconds",type=int,default=3600,help="Total foreground execution budget in seconds")
+    r.add_argument("--resume",action="store_true",help="Resume an inspected active, uncommitted task")
     f=sub.add_parser("finish");f.add_argument("status",choices=["verified","implemented","failed","blocked"]);f.add_argument("--report",required=True);f.add_argument("--note",required=True)
     return p
 
@@ -146,9 +162,25 @@ def main(argv=None):
     args=parser().parse_args(argv)
     try:
         root=project_root(args.project)
+        if args.cmd in {"init","begin","check","finish","add","focus","retry","cancel","render"} and orch.git_path(root,orch.LOCK).exists():
+            raise ValueError("Foreground supervisor active; manual mutations/checks are locked")
         if args.cmd=="init":init(root,load_json(args.plan));return 0
         g,c,cfg=load(root)
         cmd=args.cmd
+        if cmd in {"delivery-check","run"}:
+            remaining=orch.pending(g,args.through)
+            ready=orch.delivery_ready(root,g,args.through)
+            if cmd=="delivery-check":
+                if ready:graph.audit(g,root)
+                print(json.dumps({"through":args.through,"ready":ready,"pending":[{"id":n["id"],"status":n["status"]} for n in remaining]},indent=2))
+                return 0 if ready else 1
+            if not args.execute:
+                print(json.dumps({"mode":"plan_only","through":args.through,"ready":ready,"pending":[n["id"] for n in remaining],"selected":(task.selected(g,c) or {}).get("id"),"message":"No agent launched and no commits made. --execute explicitly enables both."},indent=2))
+                return 0
+            argv=orch.command_from_json(args.agent_command_json)
+            result=orch.run(root,args.through,argv,max_rounds=args.max_rounds,max_attempts=args.max_attempts,timeout=args.timeout,max_seconds=args.max_seconds,resume=args.resume)
+            print(json.dumps(result,indent=2))
+            return 0 if result["ready"] else 2
         if cmd=="validate":print("Validated",len(g["nodes"]),"nodes,",len(c["tasks"]),"contracts,",graph.audit(g,root),"committed evidence pairs")
         elif cmd=="status":
             for r in g["roots"]:
