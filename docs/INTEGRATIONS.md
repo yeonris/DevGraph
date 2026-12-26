@@ -6,14 +6,20 @@ standard library only.
 ## Live graph: `dev-task view`
 
 ```sh
-dev-task --project /path/to/project view
+dev-task view
+dev-task view /path/to/one /path/to/two
 dev-task view --scan /path/to/projects --port 8765 --no-open
 ```
 
 A read-only page in the style of Obsidian's graph view. It is not an Obsidian
 plugin and does not need Obsidian.
 
-- **Projects:** each project has its own graph. Switch at the bottom left.
+- **Projects:** each project has its own graph. Switch with the project name at the top.
+  Without arguments, `view` shows every project you initialized or opened before, and
+  picks up new ones while running. With paths or `--scan` it shows only those.
+  `dev-task projects` prints the list and `--forget PATH` removes an entry. The list is
+  `~/.dev-task/projects.json` (`DEV_TASK_HOME` overrides the folder); projects in the
+  system's temporary folder are not remembered.
   `--scan` looks three levels deep, skips hidden folders, and picks up new projects
   while running. A listed project without a graph appears after `init`.
 - **Graph:** drag, zoom, and hover to highlight connections. Lines are hierarchy;
@@ -28,6 +34,9 @@ plugin and does not need Obsidian.
 - **Settings (top right):** search, status groups, a local graph around the
   selection, display and forces.
 - **Task note (right):** contract, criteria with results, evidence, links and history.
+- **Project settings (document icon, left):** name, mission, objectives, rules, reference
+  documents and why they changed. The page only shows them; `dev-task settings` or the MCP
+  tool `change_settings` changes them.
 - **Quick switcher:** Ctrl+O. The page is Korean or English by browser language;
   `?lang=en` or `?lang=ko` overrides it.
 
@@ -59,7 +68,7 @@ Clients configured with JSON use:
 |---|---|
 | `read` (default) | overview, get_task, brief, check, delivery_check |
 | `work` | also begin, finish, cancel |
-| `plan` | also add_task, focus, retry |
+| `plan` | also add_task, focus, retry, change_settings |
 
 - Every change runs the same command, checks and supervisor lock as in a terminal.
   Tools above the chosen level are not offered. `plan` lets the agent change the plan,
@@ -75,7 +84,7 @@ Protocol: 2026-07-28, and clients that use `initialize` (2024-11-05 to 2025-11-2
 
 ## Observed verification (2026-12-26)
 
-- Windows 11, Python 3.14 and 3.15: 11 integration tests with real Git projects, a real
+- Windows 11, Python 3.14: 19 integration tests with real Git projects, a real
   stdio process and the live event stream.
 - The official MCP Python SDK 2.4.1 client connected in both protocol modes and completed
   check, finish and begin on a disposable project while the open page followed along.

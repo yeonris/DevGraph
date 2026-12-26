@@ -1,5 +1,6 @@
 "use strict";
-const KO={graph:"그래프",flow:"순서도",step:n=>`${n}단계`,find:"빠른 전환 (Ctrl+O)",theme:"밝기 전환",left:"왼쪽 패널",right:"오른쪽 패널",fit:"전체 보기",zoomIn:"확대",zoomOut:"축소",settings:"그래프 설정",
+const KO={about:"프로젝트 설정",name:"이름",place:"위치",objectives:"목표",rules:"규칙",rulesHint:"모든 작업 지시에 들어갑니다.",documents:"참고 문서",documentsHint:"모든 작업에서 먼저 읽습니다.",changed:"설정 변경 이력",howto:"설정 바꾸기",howtoHint:"CLI나 데스크톱 대화에서 AI에게 바꿔 달라고 하거나, 아래 명령을 직접 실행하세요. 진행 중인 작업이 없을 때만 바꿀 수 있습니다.",addProject:"다른 프로젝트는 그 폴더에서 dev-task init 또는 dev-task view를 한 번 실행하면 여기에 추가됩니다.",switchProject:"프로젝트 바꾸기",
+graph:"그래프",flow:"순서도",step:n=>`${n}단계`,find:"빠른 전환 (Ctrl+O)",theme:"밝기 전환",left:"왼쪽 패널",right:"오른쪽 패널",fit:"전체 보기",zoomIn:"확대",zoomOut:"축소",settings:"그래프 설정",
 filters:"필터",search:"작업 검색…",tree:"계층 연결",requires:"선행 조건 연결",local:"로컬 그래프 (선택 주변만)",depth:"깊이",groups:"그룹",display:"표시",arrows:"화살표",fade:"글자가 나타나는 배율",size:"노드 크기",width:"선 굵기",
 forces:"힘",center:"중심으로 모으기",repel:"밀어내기",pull:"연결 당기기",distance:"연결 거리",reset:"기본값으로 되돌리기",
 open:"대기",in_progress:"진행 중",verified:"완료",implemented:"구현됨 (미검증)",failed:"실패",blocked:"막힘",
@@ -7,7 +8,8 @@ connected:"실시간 연결됨",lost:"연결 끊김 · 다시 연결 중",update
 status:"상태",objective:"목표",parent:"상위",needs:"선행 작업",waiting:"기다리는 중",neededBy:"뒤따르는 작업",summary:"요약",goal:"할 일",acceptance:"완료 기준",files:"수정 가능한 파일",steps:"순서",exclude:"하지 않을 일",evidence:"증거",history:"이력",
 mission:"목적",progress:"진행률",working:"지금 진행 중",changes:"이번 작업에서 바뀐 파일",noChanges:"아직 바뀐 파일이 없습니다.",outside:"허용 범위 밖",supervised:"자동 실행 중",branch:"브랜치",focus:"집중 작업",nextTask:"다음 작업",noNext:"시작할 수 있는 작업이 없습니다. 막힌 작업을 확인하세요.",allDone:"모든 작업이 완료됐습니다.",
 not_initialized:"아직 그래프가 없습니다. dev-task init을 실행하면 자동으로 나타납니다.",invalid:"그래프를 읽을 수 없어 마지막 정상 상태를 보여 줍니다: ",noProjects:"표시할 프로젝트가 없습니다.",noContract:"작업 계약이 없습니다.",placeholder:"작업 또는 프로젝트 이름…",noMatch:"결과가 없습니다."};
-const EN={graph:"Graph",flow:"Flow",step:n=>`Step ${n}`,find:"Quick switcher (Ctrl+O)",theme:"Toggle light/dark",left:"Left sidebar",right:"Right sidebar",fit:"Fit graph",zoomIn:"Zoom in",zoomOut:"Zoom out",settings:"Graph settings",
+const EN={about:"Project settings",name:"Name",place:"Location",objectives:"Objectives",rules:"Rules",rulesHint:"Included in every task directive.",documents:"Reference documents",documentsHint:"Read before every task.",changed:"Settings history",howto:"Change settings",howtoHint:"Ask your AI agent in the CLI or desktop app, or run this command yourself. Only possible while no task is active.",addProject:"To add another project, run dev-task init or dev-task view once in its folder.",switchProject:"Switch project",
+graph:"Graph",flow:"Flow",step:n=>`Step ${n}`,find:"Quick switcher (Ctrl+O)",theme:"Toggle light/dark",left:"Left sidebar",right:"Right sidebar",fit:"Fit graph",zoomIn:"Zoom in",zoomOut:"Zoom out",settings:"Graph settings",
 filters:"Filters",search:"Search tasks…",tree:"Hierarchy links",requires:"Prerequisite links",local:"Local graph (around selection)",depth:"Depth",groups:"Groups",display:"Display",arrows:"Arrows",fade:"Text fade threshold",size:"Node size",width:"Link thickness",
 forces:"Forces",center:"Center force",repel:"Repel force",pull:"Link force",distance:"Link distance",reset:"Restore default settings",
 open:"Open",in_progress:"In progress",verified:"Verified",implemented:"Implemented, not verified",failed:"Failed",blocked:"Blocked",
@@ -20,7 +22,7 @@ const T=ko?KO:EN;document.documentElement.lang=ko?"ko":"en";
 const STATES=["open","in_progress","verified","implemented","failed","blocked"];
 const ICONS={graph:"M7 7l10 4M7 7l3 11M10 18l7-7M9 6a3 3 0 11-6 0 3 3 0 016 0zM21 11a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0zM12.5 19a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z",
 search:"M18 11a7 7 0 11-14 0 7 7 0 0114 0zM21 21l-5-5",theme:"M12 3a9 9 0 109 9 7 7 0 01-9-9z",left:"M4 4h16v16H4zM9 4v16",right:"M4 4h16v16H4zM15 4v16",
-settings:"M4 7h9M17 7h3M4 17h3M11 17h9M17 7a2 2 0 11-4 0 2 2 0 014 0zM11 17a2 2 0 11-4 0 2 2 0 014 0z",fit:"M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",plus:"M12 5v14M5 12h14",minus:"M5 12h14",down:"M6 9l6 6 6-6",updown:"M7 15l5 5 5-5M7 9l5-5 5 5"};
+settings:"M4 7h9M17 7h3M4 17h3M11 17h9M17 7a2 2 0 11-4 0 2 2 0 014 0zM11 17a2 2 0 11-4 0 2 2 0 014 0z",fit:"M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",plus:"M12 5v14M5 12h14",minus:"M5 12h14",down:"M6 9l6 6 6-6",about:"M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7",updown:"M7 15l5 5 5-5M7 9l5-5 5 5"};
 const $=id=>document.getElementById(id);
 function h(tag,props={},...kids){
   const e=document.createElement(tag);
@@ -43,7 +45,7 @@ const store={get(k,d){try{return JSON.parse(localStorage.getItem("dtg."+k))??d}c
 // ---------- State ----------
 const DEFAULTS={mode:"graph",tree:true,requires:true,local:false,depth:1,hidden:[],arrows:true,fade:.6,size:1,width:1,center:.4,repel:10,pull:.5,distance:95};
 let cfg={...DEFAULTS,...store.get("settings",{})},query="";
-let projects=[],current=null,data=null,tasks=new Map(),selected=null,loadedVersion=null,online=false,updatedAt=null;
+let projects=[],current=null,data=null,tasks=new Map(),selected=null,about=false,loadedVersion=null,online=false,updatedAt=null;
 const folded=new Set(store.get("folded",[]));
 const parts=id=>id.replace("P","").split(".").map(Number);
 const byNumber=(a,b)=>{const x=parts(a.id),y=parts(b.id);for(let i=0;i<Math.max(x.length,y.length);i++)if(x[i]!==y[i])return(x[i]??-1)-(y[i]??-1);return 0};
@@ -276,10 +278,15 @@ new ResizeObserver(()=>{const b=canvas.getBoundingClientRect(),ratio=devicePixel
 
 // ---------- Panels ----------
 function select(id,reveal){
-  selected=id&&tasks.has(id)?id:null;
+  selected=id&&tasks.has(id)?id:null;about=false;
   if(selected&&reveal){document.body.classList.remove("no-right");if(innerWidth<900)document.body.classList.add("no-left")}
   if(cfg.local)filterGraph();
   remember();renderTree();renderNote();wake();
+}
+function showAbout(){
+  const visible=about&&!document.body.classList.contains("no-right");select(null);about=!visible;
+  if(about){document.body.classList.remove("no-right");if(innerWidth<900)document.body.classList.add("no-left")}
+  renderNote();$("right").scrollTop=0;
 }
 const remember=()=>{const next="#"+[current,selected].filter(Boolean).join("/");if(location.hash!==next)history.replaceState(null,"",next)};
 const taskLink=id=>h("button",{type:"button",className:"link",title:tasks.get(id)?.title??"",onclick:()=>select(id),onmouseenter:()=>{hover=byId.get(id)&&shown.includes(byId.get(id))?byId.get(id):null;wake()},onmouseleave:()=>{hover=null;wake()}},id);
@@ -304,8 +311,9 @@ function renderTree(){
 function renderVaults(){
   const p=projects.find(p=>p.id===current);
   $("vault").replaceChildren(h("span",{className:"name"},p?.name??T.projects),...(p?.active?[h("span",{className:"live-dot"})]:[]),h("span",{className:"count"},p?`${p.verified}/${p.total}`:""),icon("updown"));
-  $("vaults").replaceChildren(...projects.map(p=>h("button",{type:"button",role:"menuitemradio","aria-checked":String(p.id===current),onclick:()=>{toggleVaults(false);open(p.id)}},
-    h("div",{className:"line"},h("span",{className:"name"},p.name),p.active?h("span",{className:"live-dot",title:T.live}):null,h("span",{className:"count"},p.error?"!":`${p.verified}/${p.total}`)),h("div",{className:"path"},p.path))));
+  $("vault").title=p?.path??T.switchProject;
+  $("vaults").replaceChildren(h("div",{role:"menu","aria-label":T.projects},projects.map(p=>h("button",{type:"button",role:"menuitemradio","aria-checked":String(p.id===current),onclick:()=>{toggleVaults(false);open(p.id)}},
+    h("div",{className:"line"},h("span",{className:"name"},p.name),p.active?h("span",{className:"live-dot",title:T.live}):null,h("span",{className:"count"},p.error?"!":`${p.verified}/${p.total}`)),h("div",{className:"path"},p.path)))),h("p",{className:"small"},T.addProject));
 }
 function toggleVaults(show){$("vaults").hidden=!show;$("vault").setAttribute("aria-expanded",String(show))}
 const when=s=>new Date(s).toLocaleString(ko?"ko":"en",{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
@@ -319,9 +327,21 @@ function changedFiles(){
 function renderNote(){
   const note=$("note");if(!data){note.replaceChildren();return}
   const t=tasks.get(selected);
+  $("ribbon").querySelector(".about").setAttribute("aria-pressed",String(about));
+  if(about){
+    const path=projects.find(p=>p.id===current)?.path??"";
+    note.replaceChildren(h("h1",{},T.about),h("div",{className:"props"},h("span",{},T.name),h("span",{},data.name),h("span",{},T.place),h("span",{},path)),
+      ...section(T.mission,h("p",{className:"lines"},data.mission)),
+      ...section(T.objectives,h("ul",{},data.objectives.map(o=>h("li",{},h("span",{className:"small"},o.id+" "),o.title)))),
+      ...section(T.rules,h("p",{className:"small"},T.rulesHint),h("ol",{},data.rules.map(r=>h("li",{},r)))),
+      ...section(T.documents,h("p",{className:"small"},T.documentsHint),data.documents.length?h("ul",{},data.documents.map(d=>h("li",{},h("code",{},d)))):h("p",{},T.none)),
+      ...section(T.howto,h("p",{className:"small"},T.howtoHint),h("code",{},"dev-task settings --help")),
+      ...(data.changes.length?section(T.changed,[...data.changes].reverse().map(e=>h("p",{},e.reason,h("span",{className:"small"}," · "+when(e.at)),h("div",{className:"small"},e.changed.join("; "))))):[]));
+    return;
+  }
   if(!t){
     const all=[...tasks.values()],done=all.filter(t=>t.status==="verified").length,a=data.active;
-    note.replaceChildren(h("h1",{},data.name),...section(T.mission,h("p",{},data.mission)),
+    note.replaceChildren(h("h1",{},data.name),...section(T.mission,h("p",{className:"lines"},data.mission),h("button",{type:"button",className:"link",onclick:showAbout},T.about)),
       ...section(T.progress,h("div",{},`${done} / ${all.length} ${T.done}`),h("div",{className:"bar"},bar(done/all.length))),
       ...(a?section(T.working,h("p",{},taskLink(a.node)," ",tasks.get(a.node)?.title??""),h("p",{className:"small"},`${T.branch}: ${a.branch}${data.supervised?" · "+T.supervised:""}`),h("h2",{},T.changes),changedFiles()):
         section(T.nextTask,data.next?h("p",{},taskLink(data.next)," ",tasks.get(data.next).title):h("p",{className:"small"},done===all.length?T.allDone:T.noNext))),
@@ -380,7 +400,8 @@ $("switcher").onclick=e=>{if(e.target===$("switcher"))$("switcher").close()};
 // ---------- Live data ----------
 function open(id,task=null){
   if(id===current&&data){if(task)select(task);return}
-  current=id;data=null;tasks=new Map();selected=task;loadedVersion=null;auto=true;overview=false;store.set("project",id);load();
+  current=id;data=null;tasks=new Map();selected=task;about=false;loadedVersion=null;auto=true;overview=false;hover=null;store.set("project",id);
+  buildGraph(true);load();  // never draw the previous project with no data
 }
 async function load(){
   const p=projects.find(p=>p.id===current);if(!p||p.version===loadedVersion)return;
@@ -409,11 +430,11 @@ function connect(){
 const dark=matchMedia("(prefers-color-scheme:dark)");
 function theme(){document.documentElement.dataset.theme=store.get("theme")??(dark.matches?"dark":"light");palette()}
 const side=k=>{document.body.classList.toggle("no-"+k)};
-$("ribbon").append(iconButton("left",T.left,()=>side("left")),iconButton("search",T.find,openSwitcher),iconButton("graph",T.graph,()=>{select(null);fit(false,false)}),
+$("ribbon").append(iconButton("left",T.left,()=>side("left")),iconButton("search",T.find,openSwitcher),iconButton("graph",T.graph,()=>{select(null);fit(false,false)}),iconButton("about",T.about,showAbout,"about"),
   iconButton("theme",T.theme,()=>{store.set("theme",document.documentElement.dataset.theme==="dark"?"light":"dark");theme()},"push"),iconButton("right",T.right,()=>side("right")));
 $("tools").append(iconButton("settings",T.settings,e=>{const s=$("settings");s.hidden=!s.hidden;e.currentTarget.setAttribute("aria-pressed",String(!s.hidden))}),iconButton("plus",T.zoomIn,()=>zoom(1.3)),iconButton("minus",T.zoomOut,()=>zoom(1/1.3)),iconButton("fit",T.fit,()=>fit()));
 $("vault").onclick=()=>toggleVaults($("vaults").hidden);
 document.addEventListener("pointerdown",e=>{if(!e.target.closest("#vault,#vaults"))toggleVaults(false)});
-document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="o"){e.preventDefault();openSwitcher()}else if(e.key==="Escape"&&!$("switcher").open){toggleVaults(false);if(selected)select(null)}});
+document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="o"){e.preventDefault();openSwitcher()}else if(e.key==="Escape"&&!$("switcher").open){toggleVaults(false);if(selected||about)select(null)}});
 if(innerWidth<900)document.body.classList.add("no-left","no-right");
 dark.addEventListener("change",theme);calm.addEventListener("change",wake);theme();renderModes();renderSettings();renderStatus();connect();

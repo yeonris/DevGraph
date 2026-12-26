@@ -113,7 +113,7 @@ before enabling execution.
 Both are off until you start them, and need no extra packages.
 
 ```sh
-dev-task view                                # this project
+dev-task view                                # every project you initialized or opened
 dev-task view /path/to/one /path/to/two      # several projects
 dev-task view --scan /path/to/projects       # every tracked project below a folder
 dev-task mcp --access work                   # for an MCP client, over stdio
@@ -123,6 +123,27 @@ dev-task mcp --access work                   # for an MCP client, over stdio
 blocks, and updates it while tasks begin, files change and outcomes are recorded. `mcp` lets a compatible agent use the workflow
 as typed tools; it is read-only unless `--access` allows more. See
 [live graph and MCP](docs/INTEGRATIONS.md).
+
+## Project settings
+
+Each project keeps its own settings. Show them, or change them with a clean tree and
+no active task:
+
+```sh
+dev-task settings
+dev-task settings --reason "User request" --add-rule "Write reports in Korean" --add-doc docs/STYLE.md
+dev-task settings --reason "User request" --mission "New mission" --rename-objective "P01=New title" --add-objective "Release"
+```
+
+Name, mission, objectives, rules and reference documents can change. Rules appear in
+every directive, and reference documents are read before every task. A plan file can set
+both with `rules` and `read`. Options repeat; `--remove-rule`, `--remove-doc` and
+`--remove-objective` undo them, the last one only for an objective without tasks. The
+reason is recorded. Review and commit the result. An agent should do this only when you
+ask for it.
+
+`docs/ROADMAP.md` is regenerated unless you edited it by hand; then you are told to
+update it yourself.
 
 ## Expand the graph
 
@@ -139,8 +160,8 @@ Review and commit after each planning change before issuing the next command.
 After resolving a concrete blocker, use `dev-task retry P01.01 --reason "Observed blocker resolved"` and commit the recorded decision. An unused session can be released with `dev-task cancel` only if HEAD and the clean tree are unchanged.
 
 The focus command is not a license for agents to change priorities. Do not
-change root objectives or mission without explicit approval. The current
-version does not provide an automatic mission migration or history rewrite.
+change root objectives or mission without explicit approval. Changing settings
+keeps all tasks, outcomes and history; review whether open tasks still fit.
 
 ## Data and visualizations
 
@@ -148,7 +169,7 @@ version does not provide an automatic mission migration or history rewrite.
 target-project/
   AGENTS.md
   tracking/
-    project.json        fixed project identity, mission, root order
+    project.json        project identity, mission, root order, settings history
     graph.json          tasks, dependency edges, outcomes and history
     contracts.json      bounded implementation instructions
     index.html          interactive tree with search/filter/dependencies
