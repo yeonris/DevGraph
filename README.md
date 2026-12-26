@@ -185,7 +185,8 @@ update it yourself.
 ## Expand the graph
 
 Prepare a contract JSON file containing goal, steps, acceptance (A1, A2...),
-paths, read, exclude, and optional verification_only. Use a clean tree and
+paths, read, exclude, tests (without them a person must confirm verified), and
+optional verification_only. Use a clean tree and
 no active task:
 
 ```sh

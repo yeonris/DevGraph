@@ -21,6 +21,14 @@ META={mcp.META+"protocolVersion":mcp.MODERN,mcp.META+"clientCapabilities":{}}
 def git(root,*args):
     return subprocess.check_output(["git",*args],cwd=root,encoding="utf-8").strip()
 
+CONFIG_TEST="""import unittest
+from src.config import VALUE
+
+class ConfigTest(unittest.TestCase):
+    def test_value(self):
+        self.assertEqual(VALUE, 2)
+"""
+
 class Fixture(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
@@ -44,6 +52,8 @@ class Fixture(unittest.TestCase):
         out=io.StringIO()
         with contextlib.redirect_stdout(out),contextlib.redirect_stderr(out):code=cli.main(["--project",str(root),*args])
         self.assertEqual(code,0,out.getvalue())
+    def write_test(self,root):
+        (root/"tests").mkdir();(root/"tests/test_config.py").write_text(CONFIG_TEST,encoding="utf-8")
     def implement(self,root):
         (root/"src").mkdir(exist_ok=True);(root/"src/config.py").write_text("VALUE=2\n",encoding="utf-8")
         (root/"docs/RUN_x.md").write_text("- A1: PASS — 확인\n- A2: PASS — 확인\n",encoding="utf-8")
@@ -94,17 +104,28 @@ class Mcp(Fixture):
         self.assertFalse(orch.git_path(self.root,mcp.AUDIT).exists())
     def test_work_cycle_is_checked_and_audited(self):
         s=mcp.Server(self.root,"work")
-        self.assertIn("P01.01",self.call(s,"begin"));self.implement(self.root)
+        self.assertIn("P01.01",self.call(s,"begin"))
+        self.assertIn("Write the contracted test files first",self.call(s,"red",success=False))
+        self.write_test(self.root);self.assertIn("Recorded failing tests: P01.01",self.call(s,"red"));self.implement(self.root)
         self.assertIn("Scope PASS",self.call(s,"check"))
         finish={"status":"verified","report":"docs/RUN_x.md","note":"--완료"}
         self.assertIn("Commit scoped",self.call(s,"finish",success=False,**finish))
         self.commit(self.root);self.assertIn("Recorded P01.01",self.call(s,"finish",**finish))
         self.assertIn("must be one of",self.call(s,"finish",success=False,**{**finish,"status":"done"}))
         log=[json.loads(l) for l in orch.git_path(self.root,mcp.AUDIT).read_text(encoding="utf-8").splitlines()]
-        self.assertEqual([(l["tool"],l["ok"]) for l in log],[("begin",True),("finish",False),("finish",True),("finish",False)])
+        self.assertEqual([(l["tool"],l["ok"]) for l in log],[("begin",True),("red",False),("red",True),("finish",False),("finish",True),("finish",False)])
         self.assertIn("error",self.ask(s,"tools/call",name="focus",arguments={}))
+    def test_unproven_outcome_needs_a_person_outside_mcp(self):
+        s=mcp.Server(self.root,"work");self.call(s,"begin");self.write_test(self.root);self.implement(self.root);self.commit(self.root)
+        finish={"status":"verified","report":"docs/RUN_x.md","note":"완료"}
+        self.assertIn("--confirm",self.call(s,"finish",success=False,**finish))
+        self.assertIn("Unknown argument",self.call(s,"finish",success=False,confirm=True,**finish))
+        self.assertIsNotNone(json.loads(self.call(s,"overview"))["active"])
     def test_planning_and_supervisor_lock(self):
         s=mcp.Server(self.root,"plan");contract=json.loads((SOURCE/"examples/contract.json").read_text(encoding="utf-8"))
+        bad={**contract,"tests":{"command":["python"],"files":["src/other.py"]}};new={"parent":"P01","title":"t","note":"n"}
+        self.assertIn("Test files must be listed",self.call(s,"add_task",success=False,contract=bad,**new))
+        self.assertIn("timeout must be of type integer",self.call(s,"add_task",success=False,contract={**contract,"tests":{**bad["tests"],"timeout":"9"}},**new))
         self.call(s,"add_task",parent="P01",title="-옵션처럼 보이는 제목",note="승인됨",contract=contract);self.commit(self.root)
         self.call(s,"focus",id="P01.02",reason="승인됨");self.commit(self.root)
         self.assertEqual(json.loads(self.call(s,"overview"))["next"],"P01.02")
@@ -210,7 +231,7 @@ class View(Fixture):
         self.assertEqual((r["data"]["next"],r["data"]["active"]),("P01.01",None))
         self.run_cli(self.root,"begin")
         self.until(events,lambda p,r:p["active"] and r["data"]["active"]["node"]=="P01.01")
-        self.implement(self.root)
+        self.write_test(self.root);self.run_cli(self.root,"red");self.implement(self.root)
         self.until(events,lambda p,r:"src/config.py" in (r["data"]["active"].get("files") or []))
         self.commit(self.root);self.run_cli(self.root,"finish","verified","--report","docs/RUN_x.md","--note","done")
         p,r=self.until(events,lambda p,r:p["verified"]==1 and not p["active"])
