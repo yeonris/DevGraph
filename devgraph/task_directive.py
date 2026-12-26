@@ -11,6 +11,7 @@ from pathlib import Path
 from . import development_graph as graph
 
 ROOT=graph.ROOT
+# Files in Git metadata keep the package's former name so a task in progress is not lost.
 SESSION="dev_task_graph_active.json"
 CONTRACTS="tracking/contracts.json"
 GRAPH="tracking/graph.json"
@@ -79,7 +80,7 @@ def test_lines(t):
     if not spec:
         return ["## Contracted tests","None. A verified outcome needs confirmation by a person in a terminal (finish --confirm)."]
     return ["## Contracted tests","Command: `"+" ".join(spec["command"])+"`","Test files: "+", ".join("`"+p+"`" for p in spec["files"]),
-            "1. Write the test files first and run `dev-task red` before any implementation. It must record a failure.",
+            "1. Write the test files first and run `devgraph red` before any implementation. It must record a failure.",
             "2. Implement without editing the test files. finish verified runs the command itself and rejects a failure.",
             "3. If a test turns out to be wrong, stop and tell the user. Do not work around this check."]
 

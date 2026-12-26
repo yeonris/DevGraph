@@ -3,7 +3,7 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "dev-task-graph"
+name = "devgraph"
 version = "0.2.0"
 description = "Local goal-constrained development task graph and directive engine"
 requires-python = ">=3.10"
@@ -11,13 +11,14 @@ readme = "README.md"
 dependencies = []
 
 [project.scripts]
-dev-task = "dev_task_graph.cli:main"
+devgraph = "devgraph.cli:main"
+dev-task = "devgraph.cli:main"  # former name, used in existing projects
 
 [tool.setuptools.packages.find]
-include = ["dev_task_graph*"]
+include = ["devgraph*", "dev_task_graph"]
 
 [tool.setuptools.package-data]
-dev_task_graph = ["viewer/*"]
+devgraph = ["viewer/*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

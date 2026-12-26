@@ -9,7 +9,7 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import patch
-from dev_task_graph import cli, development_graph as graph, task_directive as task
+from devgraph import cli, development_graph as graph, task_directive as task
 
 PLAN=Path(__file__).resolve().parents[1]/"examples/plan.json"
 
@@ -162,7 +162,7 @@ class LocaleIndependence(Fixture):
     def cli(self,*args):
         env={**os.environ,"PYTHONPATH":str(PLAN.parents[1]),"PYTHONDONTWRITEBYTECODE":"1",
              "PYTHONUTF8":"0","PYTHONCOERCECLOCALE":"0","LC_ALL":"C","PYTHONIOENCODING":"cp949"}
-        r=subprocess.run([sys.executable,"-m","dev_task_graph","--project",str(self.root),*args],env=env,capture_output=True)
+        r=subprocess.run([sys.executable,"-m","devgraph","--project",str(self.root),*args],env=env,capture_output=True)
         self.assertEqual(r.returncode,0,r.stderr)
         return r.stdout.decode("utf-8")
     def test_full_cycle_with_korean_plan(self):

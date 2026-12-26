@@ -1,5 +1,5 @@
 "use strict";
-const KO={about:"프로젝트 설정",name:"이름",place:"위치",objectives:"목표",rules:"규칙",rulesHint:"모든 작업 지시에 들어갑니다.",documents:"참고 문서",documentsHint:"모든 작업에서 먼저 읽습니다.",changed:"설정 변경 이력",howto:"설정 바꾸기",howtoHint:"CLI나 데스크톱 대화에서 AI에게 바꿔 달라고 하거나, 아래 명령을 직접 실행하세요. 진행 중인 작업이 없을 때만 바꿀 수 있습니다.",addProject:"다른 프로젝트는 그 폴더에서 dev-task init 또는 dev-task view를 한 번 실행하면 여기에 추가됩니다.",switchProject:"프로젝트 바꾸기",
+const KO={about:"프로젝트 설정",name:"이름",place:"위치",objectives:"목표",rules:"규칙",rulesHint:"모든 작업 지시에 들어갑니다.",documents:"참고 문서",documentsHint:"모든 작업에서 먼저 읽습니다.",changed:"설정 변경 이력",howto:"설정 바꾸기",howtoHint:"CLI나 데스크톱 대화에서 AI에게 바꿔 달라고 하거나, 아래 명령을 직접 실행하세요. 진행 중인 작업이 없을 때만 바꿀 수 있습니다.",addProject:"다른 프로젝트는 그 폴더에서 devgraph init 또는 devgraph view를 한 번 실행하면 여기에 추가됩니다.",switchProject:"프로젝트 바꾸기",
 graph:"그래프",flow:"순서도",step:n=>`${n}단계`,find:"빠른 전환 (Ctrl+O)",theme:"밝기 전환",left:"왼쪽 패널",right:"오른쪽 패널",fit:"전체 보기",zoomIn:"확대",zoomOut:"축소",settings:"그래프 설정",
 filters:"필터",search:"작업 검색…",tree:"계층 연결",requires:"선행 조건 연결",local:"로컬 그래프 (선택 주변만)",depth:"깊이",groups:"그룹",display:"표시",arrows:"화살표",fade:"글자가 나타나는 배율",size:"노드 크기",width:"선 굵기",
 forces:"힘",center:"중심으로 모으기",repel:"밀어내기",pull:"연결 당기기",distance:"연결 거리",reset:"기본값으로 되돌리기",
@@ -7,8 +7,8 @@ open:"대기",in_progress:"진행 중",verified:"완료",implemented:"구현됨 
 connected:"실시간 연결됨",lost:"연결 끊김 · 다시 연결 중",updated:"갱신",done:"완료",next:"다음",live:"진행 중",projects:"프로젝트",none:"없음",
 status:"상태",objective:"목표",parent:"상위",needs:"선행 작업",waiting:"기다리는 중",neededBy:"뒤따르는 작업",summary:"요약",goal:"할 일",acceptance:"완료 기준",files:"수정 가능한 파일",steps:"순서",exclude:"하지 않을 일",evidence:"증거",history:"이력",
 mission:"목적",progress:"진행률",working:"지금 진행 중",changes:"이번 작업에서 바뀐 파일",noChanges:"아직 바뀐 파일이 없습니다.",outside:"허용 범위 밖",supervised:"자동 실행 중",branch:"브랜치",focus:"집중 작업",nextTask:"다음 작업",noNext:"시작할 수 있는 작업이 없습니다. 막힌 작업을 확인하세요.",allDone:"모든 작업이 완료됐습니다.",
-not_initialized:"아직 그래프가 없습니다. dev-task init을 실행하면 자동으로 나타납니다.",invalid:"그래프를 읽을 수 없어 마지막 정상 상태를 보여 줍니다: ",noProjects:"표시할 프로젝트가 없습니다.",noContract:"작업 계약이 없습니다.",placeholder:"작업 또는 프로젝트 이름…",noMatch:"결과가 없습니다."};
-const EN={about:"Project settings",name:"Name",place:"Location",objectives:"Objectives",rules:"Rules",rulesHint:"Included in every task directive.",documents:"Reference documents",documentsHint:"Read before every task.",changed:"Settings history",howto:"Change settings",howtoHint:"Ask your AI agent in the CLI or desktop app, or run this command yourself. Only possible while no task is active.",addProject:"To add another project, run dev-task init or dev-task view once in its folder.",switchProject:"Switch project",
+not_initialized:"아직 그래프가 없습니다. devgraph init을 실행하면 자동으로 나타납니다.",invalid:"그래프를 읽을 수 없어 마지막 정상 상태를 보여 줍니다: ",noProjects:"표시할 프로젝트가 없습니다.",noContract:"작업 계약이 없습니다.",placeholder:"작업 또는 프로젝트 이름…",noMatch:"결과가 없습니다."};
+const EN={about:"Project settings",name:"Name",place:"Location",objectives:"Objectives",rules:"Rules",rulesHint:"Included in every task directive.",documents:"Reference documents",documentsHint:"Read before every task.",changed:"Settings history",howto:"Change settings",howtoHint:"Ask your AI agent in the CLI or desktop app, or run this command yourself. Only possible while no task is active.",addProject:"To add another project, run devgraph init or devgraph view once in its folder.",switchProject:"Switch project",
 graph:"Graph",flow:"Flow",step:n=>`Step ${n}`,find:"Quick switcher (Ctrl+O)",theme:"Toggle light/dark",left:"Left sidebar",right:"Right sidebar",fit:"Fit graph",zoomIn:"Zoom in",zoomOut:"Zoom out",settings:"Graph settings",
 filters:"Filters",search:"Search tasks…",tree:"Hierarchy links",requires:"Prerequisite links",local:"Local graph (around selection)",depth:"Depth",groups:"Groups",display:"Display",arrows:"Arrows",fade:"Text fade threshold",size:"Node size",width:"Link thickness",
 forces:"Forces",center:"Center force",repel:"Repel force",pull:"Link force",distance:"Link distance",reset:"Restore default settings",
@@ -16,7 +16,7 @@ open:"Open",in_progress:"In progress",verified:"Verified",implemented:"Implement
 connected:"Live",lost:"Disconnected, retrying",updated:"updated",done:"verified",next:"Next",live:"Active",projects:"Projects",none:"None",
 status:"Status",objective:"Objective",parent:"Parent",needs:"Requires",waiting:"Waiting for",neededBy:"Required by",summary:"Summary",goal:"Goal",acceptance:"Acceptance criteria",files:"Allowed files",steps:"Steps",exclude:"Exclusions",evidence:"Evidence",history:"History",
 mission:"Mission",progress:"Progress",working:"In progress now",changes:"Files changed in this task",noChanges:"No files changed yet.",outside:"outside scope",supervised:"Supervisor running",branch:"Branch",focus:"Focus",nextTask:"Next task",noNext:"No task can start. Check blocked tasks.",allDone:"All tasks are verified.",
-not_initialized:"No graph yet. It appears here as soon as you run dev-task init.",invalid:"The graph cannot be read; showing the last valid state: ",noProjects:"No projects to show.",noContract:"No contract.",placeholder:"Task or project name…",noMatch:"No results."};
+not_initialized:"No graph yet. It appears here as soon as you run devgraph init.",invalid:"The graph cannot be read; showing the last valid state: ",noProjects:"No projects to show.",noContract:"No contract.",placeholder:"Task or project name…",noMatch:"No results."};
 const ko=(new URLSearchParams(location.search).get("lang")||navigator.language).startsWith("ko");
 const T=ko?KO:EN;document.documentElement.lang=ko?"ko":"en";
 const STATES=["open","in_progress","verified","implemented","failed","blocked"];
@@ -335,7 +335,7 @@ function renderNote(){
       ...section(T.objectives,h("ul",{},data.objectives.map(o=>h("li",{},h("span",{className:"small"},o.id+" "),o.title)))),
       ...section(T.rules,h("p",{className:"small"},T.rulesHint),h("ol",{},data.rules.map(r=>h("li",{},r)))),
       ...section(T.documents,h("p",{className:"small"},T.documentsHint),data.documents.length?h("ul",{},data.documents.map(d=>h("li",{},h("code",{},d)))):h("p",{},T.none)),
-      ...section(T.howto,h("p",{className:"small"},T.howtoHint),h("code",{},"dev-task settings --help")),
+      ...section(T.howto,h("p",{className:"small"},T.howtoHint),h("code",{},"devgraph settings --help")),
       ...(data.changes.length?section(T.changed,[...data.changes].reverse().map(e=>h("p",{},e.reason,h("span",{className:"small"}," · "+when(e.at)),h("div",{className:"small"},e.changed.join("; "))))):[]));
     return;
   }
@@ -409,7 +409,7 @@ async function load(){
   try{const response=await fetch("/api/project/"+id);if(!response.ok)throw 0;r=await response.json()}catch{if(id===current)loadedVersion=null;return}
   if(id!==current)return;
   loadedVersion=r.version;data=r.data;tasks=new Map((data?.tasks??[]).map(t=>[t.id,t]));if(!tasks.has(selected))selected=null;updatedAt=new Date();
-  document.title=(data?.name??p.name)+" · "+T.graph;canvas.setAttribute("role","img");canvas.setAttribute("aria-label",`${T.graph}: ${data?.name??p.name}`);
+  document.title=(data?.name??p.name)+" · DevGraph";canvas.setAttribute("role","img");canvas.setAttribute("aria-label",`${T.graph}: ${data?.name??p.name}`);
   buildGraph(first);renderTree();renderVaults();renderNote();renderStatus();renderNotice(r.error);remember();
   const latest=projects.find(p=>p.id===current);if(latest&&latest.version>loadedVersion)load();
 }

@@ -115,7 +115,7 @@ class Watcher:
         with self.changed:self.changed.notify_all()
 
 class Handler(BaseHTTPRequestHandler):
-    server_version="dev-task-view"
+    server_version="devgraph-view"
     def log_message(self,*a):pass
 
     def head(self,kind,length=None,status=200):

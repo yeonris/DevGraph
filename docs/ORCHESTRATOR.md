@@ -8,8 +8,8 @@ merely because this package is installed.
 ## Plan, inspect, then execute
 
 ```sh
-dev-task --project /path/to/project delivery-check --through P03
-dev-task --project /path/to/project run --through P03
+devgraph --project /path/to/project delivery-check --through P03
+devgraph --project /path/to/project run --through P03
 ```
 
 The first command returns 0 only if every tracked node from the first
@@ -19,14 +19,14 @@ The second command is plan-only: no subprocess or Git writes.
 
 To execute, explicitly supply a trusted foreground coding-agent command.
 The supervisor passes the scoped directive on stdin, uses the selected
-project as the working directory, and sets DEV_TASK_NODE, DEV_TASK_REPORT,
-and DEV_TASK_TARGET in the child environment. The executable must actually
+project as the working directory, and sets DEVGRAPH_NODE, DEVGRAPH_REPORT,
+and DEVGRAPH_TARGET in the child environment. The executable must actually
 support this input convention, filesystem editing and the needed test tools.
 
 Example for an independently installed and authenticated Claude Code CLI:
 
 ```sh
-dev-task --project /path/to/project run --through P03 \
+devgraph --project /path/to/project run --through P03 \
   --execute \
   --agent-command-json '["claude","-p","--permission-mode","acceptEdits","--max-budget-usd","2"]' \
   --max-rounds 12 --max-attempts 3 --timeout 900 --max-seconds 3600

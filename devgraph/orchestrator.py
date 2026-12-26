@@ -225,8 +225,8 @@ def run(root,through,argv,*,max_rounds=12,max_attempts=3,timeout=900,max_seconds
 Delivery target: through {through}. This invocation is ONLY for {key}.
 Do the actual scoped implementation and tests. Write/update exactly {report}
 with the acceptance lines specified above and fresh concrete observations.
-If the directive lists contracted tests, write them first and run `dev-task red`
-before implementing; it is the only dev-task command you may run here.
+If the directive lists contracted tests, write them first and run `devgraph red`
+before implementing; it is the only devgraph command you may run here.
 Do NOT stage, commit, call finish/begin/cancel, alter graph/contracts/project
 configuration, or start background agents. The supervisor will audit and commit.
 Do not change external systems, publish or push. Keep failures disabled.
@@ -236,7 +236,8 @@ Previous invocation finding: {previous or "none"}
 Existing scoped changes: {", ".join(sorted(paths)) or "none"}
 """
             record("invoke",node=key,attempt=attempts[key],report=report)
-            invocation=worker(root,argv,prompt,{"DEV_TASK_NODE":key,"DEV_TASK_REPORT":report,"DEV_TASK_TARGET":through},min(timeout,remaining_time))
+            invocation=worker(root,argv,prompt,{prefix+name:value for prefix in ("DEVGRAPH_","DEV_TASK_")
+                for name,value in (("NODE",key),("REPORT",report),("TARGET",through))},min(timeout,remaining_time))
             # Logs may contain sensitive agent output. Local Git metadata only.
             record("worker_exit",node=key,attempt=attempts[key],**invocation)
             paths=audit_worker(root,g,c,cfg,s,report)

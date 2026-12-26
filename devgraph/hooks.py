@@ -60,11 +60,11 @@ def start_text(root):
         s=task.read_session(root) if task.session_path(root).exists() else None
         if s:task.assert_current(root,g,c,s)
         head="Active task: "+s["node"]+". Continue it within its contract." if s else \
-             "No active task. Run `dev-task begin` before changing project files."
+             "No active task. Run `devgraph begin` before changing project files."
         text=head+"\n\n"+task.brief(g,c,s["node"] if s else None)
     except (ValueError,KeyError,TypeError,subprocess.CalledProcessError) as e:
-        text="dev_task_graph tracking is inconsistent. Tell the user before changing files: "+str(e)
-    return text if len(text)<=LIMIT else text[:LIMIT]+"\n\n(cut; run `dev-task brief` for the full directive)"
+        text="DevGraph tracking is inconsistent. Tell the user before changing files: "+str(e)
+    return text if len(text)<=LIMIT else text[:LIMIT]+"\n\n(cut; run `devgraph brief` for the full directive)"
 
 def stop_reason(root,mark):
     from . import cli
@@ -75,11 +75,11 @@ def stop_reason(root,mark):
             return None
         paths=unowned(root,g,mark)
     except (ValueError,KeyError,TypeError,subprocess.CalledProcessError) as e:
-        return ("dev_task_graph check failed: "+str(e)+"\nTell the user what changed and why. Do not widen the contract "
+        return ("DevGraph check failed: "+str(e)+"\nTell the user what changed and why. Do not widen the contract "
                 "or discard work on your own.")
     if not paths:return None
     return ("Files changed without an active task: "+", ".join(paths)+"\nTell the user, and ask whether this belongs to a "
-            "new task (`dev-task add`) or should be undone. Do not discard work on your own.")
+            "new task (`devgraph add`) or should be undone. Do not discard work on your own.")
 
 def handle(root,data):
     event=data["hook_event_name"];path=mark_path(root,data)
@@ -99,10 +99,11 @@ def install(root):
     path=root/SETTINGS
     try:settings=json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
     except ValueError as e:raise ValueError("Settings file is not valid JSON, nothing changed: "+str(path)) from e
-    args=["-m","dev_task_graph","--project",root.as_posix(),"hook"]
+    args=["-m","devgraph","--project",root.as_posix(),"hook"]
+    former=["-m","dev_task_graph",*args[2:]]  # installed before the rename
     hooks=settings.setdefault("hooks",{})
     for event in ("SessionStart","Stop"):
-        kept=[g for g in hooks.get(event,[]) if not any(h.get("args")==args for h in g.get("hooks",[]))]
+        kept=[g for g in hooks.get(event,[]) if not any(h.get("args") in (args,former) for h in g.get("hooks",[]))]
         hooks[event]=kept+[{"hooks":[{"type":"command","command":sys.executable,"args":args,"timeout":60}]}]
     path.parent.mkdir(exist_ok=True)
     path.write_text(json.dumps(settings,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")

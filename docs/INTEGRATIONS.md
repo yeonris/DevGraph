@@ -3,12 +3,12 @@
 Two optional commands. Neither changes the default workflow, and both use the
 standard library only.
 
-## Live graph: `dev-task view`
+## Live graph: `devgraph view`
 
 ```sh
-dev-task view
-dev-task view /path/to/one /path/to/two
-dev-task view --scan /path/to/projects --port 8765 --no-open
+devgraph view
+devgraph view /path/to/one /path/to/two
+devgraph view --scan /path/to/projects --port 8765 --no-open
 ```
 
 A read-only page in the style of Obsidian's graph view. It is not an Obsidian
@@ -17,8 +17,8 @@ plugin and does not need Obsidian.
 - **Projects:** each project has its own graph. Switch with the project name at the top.
   Without arguments, `view` shows every project you initialized or opened before, and
   picks up new ones while running. With paths or `--scan` it shows only those.
-  `dev-task projects` prints the list and `--forget PATH` removes an entry. The list is
-  `~/.dev-task/projects.json` (`DEV_TASK_HOME` overrides the folder); projects in the
+  `devgraph projects` prints the list and `--forget PATH` removes an entry. The list is
+  `~/.devgraph/projects.json` (`DEVGRAPH_HOME` overrides the folder); projects in the
   system's temporary folder are not remembered.
   `--scan` looks three levels deep, skips hidden folders, and picks up new projects
   while running. A listed project without a graph appears after `init`.
@@ -35,7 +35,7 @@ plugin and does not need Obsidian.
   selection, display and forces.
 - **Task note (right):** contract, criteria with results, evidence, links and history.
 - **Project settings (document icon, left):** name, mission, objectives, rules, reference
-  documents and why they changed. The page only shows them; `dev-task settings` or the MCP
+  documents and why they changed. The page only shows them; `devgraph settings` or the MCP
   tool `change_settings` changes them.
 - **Quick switcher:** Ctrl+O. The page is Korean or English by browser language;
   `?lang=en` or `?lang=ko` overrides it.
@@ -49,18 +49,18 @@ The server listens on 127.0.0.1 only, accepts only reads, and rejects other host
 Other programs and users on the same computer can read the page while it runs. It stops
 with Ctrl+C. It never takes Git's index lock.
 
-## MCP server: `dev-task mcp`
+## MCP server: `devgraph mcp`
 
 Serves one project over stdio. The client starts it. For Claude Code:
 
 ```sh
-claude mcp add dev-task -- dev-task --project /path/to/project mcp --access work
+claude mcp add devgraph -- devgraph --project /path/to/project mcp --access work
 ```
 
 Clients configured with JSON use:
 
 ```json
-{"mcpServers": {"dev-task": {"command": "dev-task",
+{"mcpServers": {"devgraph": {"command": "devgraph",
   "args": ["--project", "/path/to/project", "mcp", "--access", "work"]}}}
 ```
 

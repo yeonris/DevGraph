@@ -19,7 +19,7 @@ from . import orchestrator as orch
 MODERN="2026-07-28"
 LEGACY=("2025-11-25","2025-06-18","2025-03-26","2024-11-05")
 META="io.modelcontextprotocol/"
-SERVER={"name":"dev-task-graph","version":__version__}
+SERVER={"name":"devgraph","version":__version__}
 ACCESS=("read","work","plan")
 AUDIT="dev_task_graph_mcp.jsonl"
 INSTRUCTIONS="""Goal-constrained development tasks for one Git project.
