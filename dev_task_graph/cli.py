@@ -8,6 +8,8 @@ from . import development_graph as graph
 from . import task_directive as task
 from . import __version__
 from . import orchestrator as orch
+from . import gate
+from . import hooks
 
 CONFIG="tracking/project.json"
 VIEWS=("docs/DEVELOPMENT_GRAPH.md","docs/NEXT_TASK.md","tracking/index.html","tracking/tree.svg")
@@ -67,6 +69,8 @@ Implement the actual feature and run the required tests. Write a committed
 docs/RUN_*.md report with exactly one line per criterion:
 `- A1: PASS — observed evidence` (or FAIL / NOT_RUN).
 Run check before committing only the allowed feature files and report.
+If the directive lists contracted tests, write them first and run
+`dev-task --project {project!r} red` before implementing; do not edit them later.
 After that commit, run:
 
     dev-task --project {project!r} finish verified --report docs/RUN_example.md --note "actual outcome"
@@ -75,8 +79,9 @@ Use the actual outcome, not the example blindly. Commit the regenerated graph
 and views before starting another task. If installation or tools are unavailable,
 report the blocker rather than fabricate results. Dirty worktrees must be
 reconciled by their owner; never discard unrelated changes. This is a local
-Git scope and evidence-format guard, not a sandbox, independent test verifier,
-or permission to change external systems.
+Git scope and evidence guard, not a sandbox or permission to change external
+systems. finish verified runs the contracted tests. Without that proof it needs
+finish --confirm, which only a person may run in a terminal; ask the user.
 
 The optional foreground supervisor is enabled only by a user-authorized
 run --execute invocation. An individual task outcome is not a milestone
@@ -127,6 +132,11 @@ def update_plan(root,g,c,cfg):
     validate(root,g,c,cfg);graph.audit(g,root)
     graph.write_all(root,{task.GRAPH:graph.dumps(g),task.CONTRACTS:graph.dumps(c),**graph.views(g,c)})
 
+def ask_person(node,reasons):
+    if not sys.stdin.isatty():raise ValueError("--confirm needs a person at an interactive terminal")
+    print("Tests do not prove",node+":");print("\n".join("- "+r for r in reasons))
+    return input("Check the acceptance criteria yourself, then type the task ID to confirm: ").strip()==node
+
 def parser():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--version",action="version",version=__version__)
@@ -138,6 +148,7 @@ def parser():
     a=sub.add_parser("focus");a.add_argument("id");a.add_argument("--reason",required=True)
     a=sub.add_parser("retry");a.add_argument("id");a.add_argument("--reason",required=True)
     sub.add_parser("cancel")
+    sub.add_parser("red",help="Record that the contracted tests fail before implementation")
     d=sub.add_parser("delivery-check",help="Check an explicit milestone without running an agent")
     d.add_argument("--through",required=True)
     r=sub.add_parser("run",help="Plan or explicitly execute a bounded foreground agent loop")
@@ -149,7 +160,10 @@ def parser():
     r.add_argument("--timeout",type=int,default=900,help="Maximum seconds per invocation")
     r.add_argument("--max-seconds",type=int,default=3600,help="Total foreground execution budget in seconds")
     r.add_argument("--resume",action="store_true",help="Resume an inspected active, uncommitted task")
+    sub.add_parser("install-hooks",help="Connect Claude Code hooks for this project on this computer")
+    sub.add_parser("hook",help="Called by Claude Code with an event on stdin")
     f=sub.add_parser("finish");f.add_argument("status",choices=["verified","implemented","failed","blocked"]);f.add_argument("--report",required=True);f.add_argument("--note",required=True)
+    f.add_argument("--confirm",action="store_true",help="A person confirms missing test proof in a terminal")
     return p
 
 def utf8_output():
@@ -165,6 +179,11 @@ def main(argv=None):
         if args.cmd in {"init","begin","check","finish","add","focus","retry","cancel","render"} and orch.git_path(root,orch.LOCK).exists():
             raise ValueError("Foreground supervisor active; manual mutations/checks are locked")
         if args.cmd=="init":init(root,load_json(args.plan));return 0
+        if args.cmd=="hook":
+            if not (root/CONFIG).exists():return 0
+            answer=hooks.handle(root,json.loads(sys.stdin.buffer.read().decode("utf-8")))
+            if answer:print(json.dumps(answer,ensure_ascii=False))
+            return 0
         g,c,cfg=load(root)
         cmd=args.cmd
         if cmd in {"delivery-check","run"}:
@@ -205,7 +224,13 @@ def main(argv=None):
             print("Scope PASS:",s["node"]);print("\n".join(sorted(paths)))
         elif cmd=="finish":
             s=task.read_session(root)
-            print("Recorded",task.finish(root,g,c,s,args.status,args.report,args.note),args.status,"; review and commit updated graph/views.")
+            print("Recorded",task.finish(root,g,c,s,args.status,args.report,args.note,ask_person if args.confirm else None),args.status,"; review and commit updated graph/views.")
+        elif cmd=="install-hooks":
+            print("Connected Claude Code hooks in",hooks.install(root),"; start a new Claude Code session to use them.")
+        elif cmd=="red":
+            s=task.read_session(root);record,tail=gate.record_red(root,g,c,s)
+            print("Recorded failing tests:",s["node"],"exit",record["exit_code"]);print(tail)
+            for reason in gate.weak(root,c["tasks"][s["node"]]["tests"]):print("Warning, not enough for verified:",reason)
         elif cmd=="add":
             idle(root);key=graph.add(g,args.parent,args.title,args.note,args.requires)
             c["tasks"][key]=load_json(args.contract);update_plan(root,g,c,cfg)
@@ -214,7 +239,7 @@ def main(argv=None):
             s=task.read_session(root);task.assert_current(root,g,c,s)
             if not task.clean(root) or task.git(root,"rev-parse","HEAD").strip()!=s["base"]:
                 raise ValueError("Cancel only an unused session; preserve real work and finish with evidence")
-            task.session_path(root).unlink();print("Unused session cancelled; no work or history changed.")
+            task.session_path(root).unlink();gate.red_path(root).unlink(missing_ok=True);print("Unused session cancelled; no work or history changed.")
         elif cmd=="retry":
             idle(root)
             n=graph.validate(g)[args.id]

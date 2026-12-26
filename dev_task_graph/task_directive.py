@@ -45,6 +45,7 @@ def clean(root):
     return not git(repo_root(root),"status","--porcelain","--untracked-files=all").strip()
 
 def validate_contracts(g,c):
+    from . import gate
     nodes=graph.validate(g)
     if c.get("schema")!=1 or not c["mission"].strip() or not c["rules"]:
         raise ValueError("Invalid mission contract")
@@ -61,6 +62,7 @@ def validate_contracts(g,c):
         for path in t["paths"]:
             if path in {"AGENTS.md","docs/ROADMAP.md","docs/NEXT_TASK.md","docs/DEVELOPMENT_GRAPH.md"} or path.startswith(("tracking/",".git/")) or path==".git" or any(part in {".",".."} for part in path.split("/")) or not re.fullmatch(r"(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+",path):
                 raise ValueError("Unsafe scope path "+path)
+        gate.validate(key,t)
     return nodes
 
 def selected(g,c):
@@ -69,6 +71,15 @@ def selected(g,c):
     if not ready:return None
     # Do not skip the highest-priority node just because its contract is missing.
     return ready[0]
+
+def test_lines(t):
+    spec=t.get("tests")
+    if not spec:
+        return ["## Contracted tests","None. A verified outcome needs confirmation by a person in a terminal (finish --confirm)."]
+    return ["## Contracted tests","Command: `"+" ".join(spec["command"])+"`","Test files: "+", ".join("`"+p+"`" for p in spec["files"]),
+            "1. Write the test files first and run `dev-task red` before any implementation. It must record a failure.",
+            "2. Implement without editing the test files. finish verified runs the command itself and rejects a failure.",
+            "3. If a test turns out to be wrong, stop and tell the user. Do not work around this check."]
 
 def brief(g,c,key=None):
     nodes=validate_contracts(g,c)
@@ -88,6 +99,7 @@ def brief(g,c,key=None):
               "## Implementation steps",*[f"{i}. {s}" for i,s in enumerate(t["steps"],1)],"",
               "## Acceptance criteria (all required for verified)",
               *[f"- {a['id']}: {a['text']}" for a in t["acceptance"]],"",
+              *test_lines(t),"",
               "## Allowed tracked feature files",*["- `"+p+"`" for p in t["paths"]],
               "- A new or updated docs/RUN_*.md evidence report. Ignored local outputs are outside this audit.","",
               "## Explicit exclusions",*["- "+s for s in t["exclude"]+c["rules"]],"",
@@ -174,7 +186,8 @@ def assess(status,results):
     if status=="implemented" and "FAIL" in values:
         raise ValueError("Failed acceptance must not be hidden as implemented")
 
-def finish(root,g,c,s,status,report,note):
+def finish(root,g,c,s,status,report,note,confirm=None,verification=None):
+    from . import gate
     paths=check(root,g,c,s)
     if not clean(root):raise ValueError("Commit scoped implementation and report before finish")
     if not REPORT.fullmatch(report) or report not in paths:
@@ -190,11 +203,15 @@ def finish(root,g,c,s,status,report,note):
     if status in {"verified","implemented"} and not net.intersection(t["paths"]) and not t.get("verification_only",False):
         raise ValueError("No scoped feature or test file changed")
     if not note.strip():raise ValueError("Outcome note required")
+    if status=="verified":
+        verification=verification or gate.verify(root,s,t,confirm)
+        if not clean(root):raise ValueError("The tests changed or created tracked files; ignore or remove them before finish")
     summary=note+" | "+", ".join(k+"="+v["status"] for k,v in sorted(results.items()))
     graph.change(g,s["node"],status,summary,[{"commit":head,"report":report}])
-    g["events"][-1]["acceptance"]=results
+    g["events"][-1]["acceptance"]=results;g["events"][-1]["base"]=s["base"]
+    if status=="verified":g["events"][-1]["verification"]=verification
     graph.audit(g,root)
     # Render first: a failure must leave the graph and active session unchanged.
     graph.write_all(root,{GRAPH:graph.dumps(g),**graph.views(g,c)})
-    session_path(root).unlink()
+    session_path(root).unlink();gate.red_path(root).unlink(missing_ok=True)
     return s["node"]

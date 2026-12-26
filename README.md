@@ -60,7 +60,9 @@ dev-task status
 dev-task next
 dev-task brief
 dev-task begin
-# Implement the returned contract only.
+# Write the contracted test files, then record that they fail.
+dev-task red
+# Implement the returned contract only; do not edit those tests again.
 # Write docs/RUN_example.md with one actual result per acceptance ID.
 dev-task check
 # Commit scoped implementation and evidence with Git.
@@ -74,8 +76,43 @@ failed (at least one FAIL), blocked (NOT_RUN and no FAIL). A result requires a
 changed, committed report. For implementation/verification a scoped feature or
 test change is required unless the contract explicitly declares verification_only.
 Report syntax: `- A1: PASS — command and actual observed result`.
-Each criterion must appear exactly once. The tool checks evidence references
-and result format, not whether a claimed measurement is true.
+Each criterion must appear exactly once.
+
+### Proof for verified
+
+A contract names its tests (see [examples/plan.json](examples/plan.json)):
+
+```json
+"tests": {"command": ["python", "-m", "pytest", "-q", "tests/test_config.py"],
+          "files": ["tests/test_config.py"], "timeout": 300}
+```
+
+`finish verified` runs the command itself. A failure, a timeout or a syntax error
+is rejected, and nobody can override it. Passing tests are enough only if
+
+- `dev-task red` recorded their failure before any other file changed,
+- the test files are unchanged since that record, and
+- every test function in them checks something that comes from the project.
+
+Otherwise, or when the contract has no tests, a person has to check the criteria
+and run `finish verified ... --confirm` in an interactive terminal. The graph
+records whether tests or a person verified each outcome.
+
+The content check reads Python only and is a heuristic: it finds empty tests such as
+`assert True`, not weak ones. For other languages a person confirms. Local records
+can be forged by a program with full file access; this is not a sandbox.
+
+### Claude Code hooks
+
+```sh
+dev-task install-hooks
+```
+
+This adds two hooks to `.claude/settings.local.json` and keeps other settings. The
+current directive enters the context when a session starts and after compaction.
+When a response ends, changes outside the active contract, or any change without an
+active task, are reported to the agent once, with the instruction to tell the user.
+The package must be installed for the Python that runs this command.
 
 An unfinished or failed actionable task remains eligible; a dependency-ready
 blocked highest-priority task or blocked explicit focus stops selection.

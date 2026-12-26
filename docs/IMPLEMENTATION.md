@@ -91,3 +91,15 @@ POSIX process cleanup limitations, budget semantics and recovery.
 Observed on Windows 11 with a cp949 locale, Python 3.14 and 3.15: 28 tests,
 15 passed and 13 skipped (they launch a real worker and require POSIX).
 The 13 real-worker cases passed on Linux in GitHub Actions (Python 3.10 and 3.14).
+
+## Unreleased: test evidence and Claude Code hooks (2026-12-26)
+
+- gate.py: finish verified runs the contracted tests and requires a recorded earlier
+  failure, unchanged test files and tests with content. Otherwise a person confirms.
+  Before this, a report claiming PASS on code with a syntax error was accepted.
+- Behavior change: contracts without tests can no longer be verified by an agent alone.
+- hooks.py: directive at session start and after compaction; report of changes outside
+  the active contract or without an active task. Events now store the task's base commit.
+
+Observed on Windows 11 with a cp949 locale: tests/test_gate.py and tests/test_hooks.py
+pass. The cases that launch a real supervisor worker need POSIX and were not run here.
