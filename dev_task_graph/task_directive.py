@@ -48,6 +48,8 @@ def validate_contracts(g,c):
     nodes=graph.validate(g)
     if c.get("schema")!=1 or not c["mission"].strip() or not c["rules"]:
         raise ValueError("Invalid mission contract")
+    if not isinstance(c.get("read",[]),list) or not all(isinstance(p,str) and p for p in c.get("read",[])):
+        raise ValueError("Invalid reference documents")
     for key,t in c["tasks"].items():
         if key not in nodes:raise ValueError("Unknown contracted node "+key)
         if not all(t.get(k) for k in ("goal","steps","acceptance","paths","read","exclude")):
@@ -84,7 +86,7 @@ def brief(g,c,key=None):
     if not t:
         return "\n".join(lines+["STOP: No scoped contract. Define a goal-aligned contract before implementation; do not choose another task."])+"\n"
     lines += ["## Single objective",t["goal"],"","## Read first",
-              *["- "+p for p in ["AGENTS.md","docs/ROADMAP.md",*t["read"]]],"",
+              *["- "+p for p in dict.fromkeys(["AGENTS.md","docs/ROADMAP.md",*c.get("read",[]),*t["read"]])],"",
               "## Implementation steps",*[f"{i}. {s}" for i,s in enumerate(t["steps"],1)],"",
               "## Acceptance criteria (all required for verified)",
               *[f"- {a['id']}: {a['text']}" for a in t["acceptance"]],"",

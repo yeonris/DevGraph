@@ -27,7 +27,8 @@ Call brief for the assigned task and work only on it, inside its allowed files.
 begin, then implement, call check, commit with Git yourself, then finish with the
 actual outcome, then commit the regenerated tracking files. This server never edits
 source files or commits. A finish outcome is your own report, so record FAIL and
-NOT_RUN honestly. Use add_task, focus and retry only when the user approved it."""
+NOT_RUN honestly. Use add_task, focus, retry and change_settings only when the user
+approved it."""
 
 TEXT={"type":"string","minLength":1}
 IDS={"type":"array","items":TEXT}
@@ -72,6 +73,16 @@ def add_task(root,a):
         return command(root,"add","--parent="+a["parent"],"--title="+a["title"],"--note="+a["note"],"--contract="+name,*requires)
     finally:Path(name).unlink(missing_ok=True)
 
+SETTINGS={"name":"--name","mission":"--mission","add_objectives":"--add-objective","rename_objectives":"--rename-objective",
+    "remove_objectives":"--remove-objective","add_rules":"--add-rule","remove_rules":"--remove-rule",
+    "add_documents":"--add-doc","remove_documents":"--remove-doc"}
+
+def change_settings(root,a):
+    argv=["--reason="+a["reason"]]
+    for key,option in SETTINGS.items():
+        if key in a:argv+=[option+"="+v for v in ([a[key]] if isinstance(a[key],str) else a[key])]
+    return command(root,"settings",*argv)
+
 CONTRACT={"type":"object","description":"Bounded contract; acceptance IDs are A1, A2, ... and paths are exact relative files",
     "properties":{"goal":TEXT,"steps":IDS,"paths":IDS,"read":IDS,"exclude":IDS,"verification_only":{"type":"boolean"},
         "acceptance":{"type":"array","items":{"type":"object","properties":{"id":TEXT,"text":TEXT},"required":["id","text"]}}},
@@ -100,6 +111,10 @@ TOOLS={
         lambda r,a:command(r,"focus","--reason="+a["reason"],"--",a["id"]),{"id":TEXT,"reason":TEXT},["id","reason"]),
     "retry":tool("plan","Retry task","Reopen a blocked, failed or partial task after its cause was resolved.",
         lambda r,a:command(r,"retry","--reason="+a["reason"],"--",a["id"]),{"id":TEXT,"reason":TEXT},["id","reason"]),
+    "change_settings":tool("plan","Change project settings","Change the name, mission, objectives, rules or the documents to read before every task, "
+        "when the user asked for it. overview shows the current values. rename_objectives items look like P01=New title; rules and documents "
+        "are removed by exact text; only objectives without tasks can be removed.",change_settings,
+        {"reason":TEXT,**{k:TEXT if k in ("name","mission") else IDS for k in SETTINGS}},["reason"]),
 }
 
 def problem(schema,value,where="arguments"):

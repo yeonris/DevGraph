@@ -24,6 +24,7 @@ def snapshot(root):
             "waiting":graph.waiting(g,n),"contract":c["tasks"].get(n["id"]),"results":results.get(n["id"])}
            for n in g["nodes"]]
     return {"name":cfg["name"],"mission":cfg["mission"],"objectives":cfg["roots"],"tasks":tasks,
+            "rules":c["rules"],"documents":c.get("read",[]),"changes":cfg.get("changes",[]),
             "events":[{k:e[k] for k in ("seq","at","node","from","to","note")} for e in g["events"]],
             "focus":g.get("focus"),"next":ready[0]["id"] if ready else None,
             "active":{"node":s["node"],"branch":s["branch"],"base":s["base"]} if s else None,

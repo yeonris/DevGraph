@@ -11,7 +11,8 @@ import tempfile
 import threading
 import time
 import unittest
-from dev_task_graph import cli, development_graph as graph, mcp_server as mcp, orchestrator as orch, view_server as view
+from unittest import mock
+from dev_task_graph import cli, development_graph as graph, live, mcp_server as mcp, orchestrator as orch, registry, view_server as view
 
 SOURCE=Path(__file__).resolve().parents[1]
 PLAN=SOURCE/"examples/plan.json"
@@ -23,7 +24,11 @@ def git(root,*args):
 class Fixture(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
-        self.base=Path(self.tmp.name).resolve();self.root=self.project("one")
+        self.base=Path(self.tmp.name).resolve();self.home=self.base/"home"
+        # Never touch the real list of the person running the tests.
+        for p in (mock.patch.dict(os.environ,DEV_TASK_HOME=str(self.home)),mock.patch.object(registry,"disposable",lambda root:False)):
+            p.start();self.addCleanup(p.stop)
+        self.root=self.project("one")
     def project(self,name,mission=None):
         root=self.base/name;root.mkdir()
         git(root,"init","-q");git(root,"config","user.name","Fixture");git(root,"config","user.email","fixture@example.invalid")
@@ -116,9 +121,63 @@ class Mcp(Fixture):
         self.assertEqual([m["id"] for m in replies],[0,1,2]);self.assertFalse(any(m["result"]["isError"] for m in replies),replies)
         self.assertIn("설정을 검증한다.",replies[0]["result"]["content"][0]["text"])
 
+class Settings(Fixture):
+    def setUp(self):
+        super().setUp();self.initialize(self.root)
+        (self.root/"docs/STYLE.md").write_text("스타일",encoding="utf-8");self.commit(self.root)
+    def refused(self,*args):
+        out=io.StringIO()
+        with contextlib.redirect_stdout(out),contextlib.redirect_stderr(out):code=cli.main(["--project",str(self.root),*args])
+        self.assertEqual(code,1,out.getvalue());return out.getvalue()
+    def text(self,path):return (self.root/path).read_text(encoding="utf-8")
+    def test_every_setting_reaches_the_files_and_the_directive(self):
+        self.run_cli(self.root,"settings","--reason","사용자 요청","--name","새 이름","--mission","새 목적","--rename-objective","P01=설정 = 검증",
+                     "--add-objective","배포","--add-rule","한국어로 쓴다","--remove-rule","2","--add-doc","docs/STYLE.md")
+        s=live.snapshot(self.root)
+        self.assertEqual((s["name"],s["mission"],[o["title"] for o in s["objectives"]]),("새 이름","새 목적",["설정 = 검증","Service behavior","배포"]))
+        self.assertEqual(s["rules"],[cli.DEFAULT_RULES[0],*cli.DEFAULT_RULES[2:],"한국어로 쓴다"])
+        self.assertEqual((s["documents"],s["changes"][0]["reason"]),(["docs/STYLE.md"],"사용자 요청"))
+        brief=self.text("docs/NEXT_TASK.md")
+        for part in ("새 목적","한국어로 쓴다","- docs/ROADMAP.md\n- docs/STYLE.md\n- README.md"):self.assertIn(part,brief)
+        self.assertIn("새 목적",self.text("docs/ROADMAP.md"));self.assertIn("- P03 — 배포",self.text("docs/ROADMAP.md"))
+        self.commit(self.root)
+        self.run_cli(self.root,"settings","--reason","정리","--remove-objective","P03","--remove-doc","docs/STYLE.md","--remove-rule","한국어로 쓴다")
+        s=live.snapshot(self.root);self.assertEqual((len(s["objectives"]),s["documents"],len(s["rules"])),(2,[],3))
+        self.commit(self.root);self.run_cli(self.root,"begin")
+    def test_refused_changes_leave_everything_untouched(self):
+        for args,why in ((("--name","x"),"--reason"),(("--reason","r"),"Nothing"),(("--reason","r","--mission"," "),"Empty mission"),
+                (("--reason","r","--remove-objective","P01"),"has tasks"),(("--reason","r","--rename-objective","P09=x"),"Unknown objective"),
+                (("--reason","r","--remove-rule","99"),"Unknown rule"),(("--reason","r","--add-doc","docs/NONE.md"),"not found"),
+                (("--reason","r","--add-doc","../plan.json"),"not found"),
+                (("--reason","r",*(x for i in "1234" for x in ("--remove-rule",i))),"at least one rule")):
+            self.assertIn(why,self.refused("settings",*args))
+        self.assertEqual(git(self.root,"status","--porcelain"),"")
+        lock=orch.git_path(self.root,orch.LOCK);lock.mkdir()
+        self.assertIn("supervisor active",self.refused("settings","--reason","r","--name","x"));self.run_cli(self.root,"settings");lock.rmdir()
+        self.run_cli(self.root,"begin");self.assertIn("Active task",self.refused("settings","--reason","r","--name","x"))
+        self.run_cli(self.root,"settings");self.assertEqual(git(self.root,"status","--porcelain"),"")
+    def test_hand_edited_roadmap_is_kept(self):
+        path=self.root/"docs/ROADMAP.md";path.write_text(self.text("docs/ROADMAP.md")+"\n손으로 쓴 메모\n",encoding="utf-8");self.commit(self.root)
+        before=self.text("docs/ROADMAP.md");out=io.StringIO()
+        with contextlib.redirect_stdout(out):cli.main(["--project",str(self.root),"settings","--reason","r","--mission","새 목적"])
+        self.assertIn("edited by hand",out.getvalue());self.assertEqual(self.text("docs/ROADMAP.md"),before)
+        self.assertEqual(live.snapshot(self.root)["mission"],"새 목적")
+    def test_plan_can_set_reference_documents(self):
+        two=self.project("two");(two/"GUIDE.md").write_text("x",encoding="utf-8");self.commit(two)
+        self.initialize(two,read=["GUIDE.md"]);self.assertEqual(live.snapshot(two)["documents"],["GUIDE.md"])
+    def test_mcp_changes_settings_only_with_plan_access(self):
+        def call(access,**arguments):
+            m={"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"_meta":META,"name":"change_settings","arguments":arguments}}
+            return mcp.Server(self.root,access).handle(json.dumps(m))
+        self.assertIn("--access plan",call("work",reason="r",name="x")["error"]["message"])
+        r=call("plan",reason="-요청",mission="-새 목적",add_rules=["-규칙"],rename_objectives=["P01=-제목"],add_documents=["docs/STYLE.md"])["result"]
+        self.assertFalse(r["isError"],r);s=live.snapshot(self.root)
+        self.assertEqual((s["mission"],s["rules"][-1],s["objectives"][0]["title"],s["documents"]),("-새 목적","-규칙","-제목",["docs/STYLE.md"]))
+        self.assertEqual(set(mcp.SETTINGS)|{"reason"},set(mcp.TOOLS["change_settings"]["spec"]["inputSchema"]["properties"]))
+
 class View(Fixture):
-    def start(self,roots,scan=()):
-        server=view.create(roots,scan);self.port=server.server_address[1]
+    def start(self,roots,scan=(),remembered=False):
+        server=view.create(roots,scan,remembered=remembered);self.port=server.server_address[1]
         threads=[threading.Thread(target=f,daemon=True) for f in (server.watcher.run,server.serve_forever)]
         for t in threads:t.start()
         def stop():
@@ -163,6 +222,34 @@ class View(Fixture):
         self.until(iter([next(self.events())]),lambda p,r:p["name"]=="one" and p["error"]=="not_initialized")
         self.initialize(self.root,name="First")
         self.until(events,lambda p,r:p["name"]=="First" and r["data"]["name"]=="First")
+    def test_remembered_projects_appear_and_can_be_forgotten(self):
+        self.initialize(self.root,name="First");self.assertEqual(registry.projects(),[self.root])
+        self.start([],remembered=True);events=self.events();self.until(events,lambda p,r:p["name"]=="First")
+        two=self.project("two");self.initialize(two,name="Second");self.until(events,lambda p,r:p["name"]=="Second")
+        self.run_cli(self.root,"projects","--forget",str(two));self.assertEqual(registry.projects(),[self.root])
+        self.assertTrue((two/cli.CONFIG).is_file())
+        end=time.monotonic()+20
+        while time.monotonic()<end:
+            if [p["name"] for p in next(events)]==["First"]:break
+        else:self.fail("A forgotten project stayed listed")
+    def test_view_picks_projects(self):
+        shown=[]
+        def serve(roots,scan,port,browser,remembered):shown.append((roots,remembered));return 0
+        def run(*args):
+            with mock.patch.object(view,"serve",serve):self.run_cli(".","view",*args)
+            return shown[-1]
+        def at(path):
+            old=os.getcwd();os.chdir(path);self.addCleanup(os.chdir,old)
+        at(self.root);self.assertEqual(run(),([self.root],True));self.assertEqual(registry.projects(),[])  # waiting for init
+        self.initialize(self.root);two=self.project("two");self.initialize(two);registry.save([])
+        self.assertEqual(run(str(two)),([two],False));self.assertEqual(registry.projects(),[two])
+        self.assertEqual(run("--scan",str(self.base)),([],False));self.assertEqual(set(registry.projects()),{self.root,two})
+        self.assertEqual(run(),([self.root],True));at(self.base);self.assertEqual(run(),([],True))
+    def test_unusable_list_never_blocks_work(self):
+        self.home.mkdir();(self.home/"projects.json").write_text("{",encoding="utf-8")
+        self.initialize(self.root);self.assertEqual((self.home/"projects.json").read_text(encoding="utf-8"),"{")
+        with contextlib.redirect_stderr(io.StringIO()) as err:self.assertEqual(cli.main(["projects"]),1)
+        self.assertIn("Unreadable project list",err.getvalue())
     def test_invalid_graph_keeps_the_last_valid_state(self):
         self.initialize(self.root);self.start([self.root]);events=self.events();self.until(events,lambda p,r:r["data"])
         path=self.root/"tracking/graph.json";old=path.read_text(encoding="utf-8")

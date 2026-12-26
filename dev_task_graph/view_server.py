@@ -11,6 +11,7 @@ from pathlib import Path
 from . import cli
 from . import live
 from . import orchestrator as orch
+from . import registry
 from . import task_directive as task
 
 ASSETS=Path(__file__).resolve().parent/"viewer"
@@ -32,6 +33,9 @@ def discover(base):
         dirs[:]=[] if deep else sorted(d for d in dirs if d not in SKIP and not d.startswith("."))
     return found
 
+def identity(root):
+    return hashlib.sha256(str(root).encode()).hexdigest()[:12]
+
 def stamp(path):
     try:s=path.stat()
     except OSError:return None
@@ -39,7 +43,7 @@ def stamp(path):
 
 class Project:
     def __init__(self,root):
-        self.root=root;self.id=hashlib.sha256(str(root).encode()).hexdigest()[:12]
+        self.root=root;self.id=identity(root)
         self.data=None;self.error=None;self.version=time.time_ns()//1000000
         self.seen=self.loaded=();self.scanned=0
         self.watched=[root/p for p in (cli.CONFIG,task.GRAPH,task.CONTRACTS)]+[task.session_path(root),orch.git_path(root,orch.LOCK)]
@@ -70,13 +74,18 @@ class Project:
 
 class Watcher:
     """The only thread that reads projects; request threads serve its published results."""
-    def __init__(self,roots,scan=()):
-        self.explicit=list(roots);self.scan=list(scan);self.projects={};self.searched=0
+    def __init__(self,roots,scan=(),remembered=False):
+        self.explicit=list(roots);self.remembered=remembered;self.scan=list(scan);self.projects={};self.searched=0
         self.changed=threading.Condition();self.published={"projects":[]};self.payloads={};self.serial=0
         self.stopped=threading.Event()
 
+    def known(self):
+        """Remembered projects that exist now; init adds new ones while the viewer runs."""
+        try:return [p for p in registry.projects() if (p/cli.CONFIG).is_file()] if self.remembered else []
+        except (OSError,ValueError):return [r for r in self.projects if r not in self.explicit]
+
     def search(self):
-        roots=dict.fromkeys([*self.explicit,*(p for base in self.scan for p in discover(base))])
+        roots=dict.fromkeys([*self.explicit,*self.known(),*(p for base in self.scan for p in discover(base))])
         for root in roots:
             if root not in self.projects:
                 try:self.projects[root]=Project(root)
@@ -150,20 +159,20 @@ class HttpServer(ThreadingHTTPServer):
     # On Windows this option would let two viewers silently share one port.
     allow_reuse_address=os.name=="posix"
 
-def create(roots,scan=(),port=0):
-    watcher=Watcher(roots,scan)
+def create(roots,scan=(),port=0,remembered=False):
+    watcher=Watcher(roots,scan,remembered)
     server=HttpServer(("127.0.0.1",port),Handler);server.watcher=watcher
     return server
 
-def serve(roots,scan,port,open_browser):
+def serve(roots,scan,port,open_browser,remembered=False):
     # Never take the index lock: the user or an agent may be committing right now.
     os.environ["GIT_OPTIONAL_LOCKS"]="0"
-    try:server=create(roots,scan,port)
+    try:server=create(roots,scan,port,remembered)
     except OSError as e:raise ValueError(f"Cannot use port {port} ({e.strerror}). A viewer may already be running; try --port 0") from e
     url=f"http://127.0.0.1:{server.server_address[1]}/"
     threading.Thread(target=server.watcher.run,daemon=True).start()
     print("Live graph:",url,"(read-only, this computer only). Press Ctrl+C to stop.",flush=True)
-    if open_browser:webbrowser.open(url)
+    if open_browser:webbrowser.open(url+("#"+identity(roots[0]) if roots else ""))
     try:server.serve_forever()
     except KeyboardInterrupt:pass
     finally:server.watcher.stop();server.server_close()
