@@ -90,5 +90,4 @@ POSIX process cleanup limitations, budget semantics and recovery.
 
 Observed on Windows 11 with a cp949 locale, Python 3.14 and 3.15: 28 tests,
 15 passed and 13 skipped (they launch a real worker and require POSIX).
-The POSIX worker itself was not rerun for this change; the CI workflow
-covers it on Linux once pushed.
+The 13 real-worker cases passed on Linux in GitHub Actions (Python 3.10 and 3.14).

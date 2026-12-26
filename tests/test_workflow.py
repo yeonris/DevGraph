@@ -164,6 +164,10 @@ class LocaleIndependence(Fixture):
         (self.root/"src/config.py").write_text("VALUE=2\n",encoding="utf-8")
         (self.root/"docs/RUN_x.md").write_text("- A1: PASS — 확인\n- A2: PASS — 확인\n",encoding="utf-8")
         self.cli("check");self.commit("work")
-        self.cli("finish","verified","--report","docs/RUN_x.md","--note","완료")
-        self.assertIn("완료",(self.root/task.GRAPH).read_text(encoding="utf-8"))
+        # Windows passes arguments as Unicode. POSIX decodes them with the locale, and this
+        # test disables the UTF-8 mode that Python normally enables for the C locale.
+        note="완료" if os.name=="nt" else "done"
+        self.cli("finish","verified","--report","docs/RUN_x.md","--note",note)
+        saved=(self.root/task.GRAPH).read_text(encoding="utf-8")
+        self.assertIn(note,saved);self.assertIn("확인",saved)
         self.assertIn(data["mission"],(self.root/task.NEXT).read_text(encoding="utf-8"))
