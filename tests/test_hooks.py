@@ -6,7 +6,7 @@ import subprocess
 import sys
 import unittest
 from unittest.mock import patch
-from dev_task_graph import cli, hooks, orchestrator as orch, task_directive as task
+from devgraph import cli, hooks, orchestrator as orch, task_directive as task
 from tests.test_workflow import Fixture, PLAN
 
 class Hooks(Fixture):
@@ -32,7 +32,7 @@ class Hooks(Fixture):
             self.assertIn("## Acceptance criteria",text);self.assertIn("`src/config.py`",text)
     def test_long_directive_fits_the_hook_limit(self):
         with patch.object(task,"brief",return_value="x"*50000):text=self.start()
-        self.assertLess(len(text),10000);self.assertIn("dev-task brief",text)
+        self.assertLess(len(text),10000);self.assertIn("devgraph brief",text)
     def test_inconsistent_tracking_is_reported_at_start(self):
         self.call("begin")
         c=self.root/task.CONTRACTS;d=json.loads(c.read_text(encoding="utf-8"));d["tasks"]["P01.01"]["goal"]="other"
@@ -84,6 +84,15 @@ class Hooks(Fixture):
         self.assertEqual([len(first["hooks"][k]) for k in ("SessionStart","Stop")],[1,2])
         self.assertTrue(task.clean(self.root))      # a local settings file must not block begin
         self.call("begin")
+    def test_hooks_from_before_the_rename_are_replaced_and_still_run(self):
+        self.call("install-hooks");now=self.settings()
+        text=json.dumps(now).replace('"-m", "devgraph"','"-m", "dev_task_graph"');self.assertNotEqual(json.loads(text),now)
+        self.edit(".claude/settings.local.json",text)
+        hook=json.loads(text)["hooks"]["SessionStart"][0]["hooks"][0]
+        r=subprocess.run([hook["command"],*hook["args"]],env={**os.environ,"PYTHONPATH":str(PLAN.parents[1])},cwd=self.tmp.name,
+                         input=b'{"hook_event_name":"SessionStart","session_id":"s","source":"startup"}',capture_output=True)
+        self.assertEqual(r.returncode,0,r.stderr);self.assertIn(b"P01.01",r.stdout)
+        self.call("install-hooks");self.assertEqual(self.settings(),now)
     def test_install_refuses_broken_settings(self):
         self.edit(".claude/settings.local.json","{broken")
         self.call("install-hooks",success=False)

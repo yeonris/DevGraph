@@ -23,5 +23,5 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -m pip install .
-      - run: dev-task --version
+      - run: devgraph --version
       - run: python -B -m unittest discover -s tests -v

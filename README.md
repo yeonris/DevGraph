@@ -1,4 +1,4 @@
-# dev_task_graph
+# DevGraph
 
 Reusable, local-first goal-constrained development workflow for any Git project.
 The default manual workflow does not launch an LLM. It generates a bounded
@@ -12,19 +12,34 @@ From the source directory:
 
 ```sh
 python3 -m pip install -e .
-dev-task --version
+devgraph --version
 ```
 
 For an isolated environment, use `python3 -m venv .venv` followed by
-`.venv/bin/python -m pip install -e .`; invoke `.venv/bin/dev-task` by its
+`.venv/bin/python -m pip install -e .`; invoke `.venv/bin/devgraph` by its
 absolute path when working in another repository. Runtime dependencies are
 standard library only. Building/installing requires setuptools. Alternatively,
 without installation, set PYTHONPATH to this source directory and run
-`python3 -m dev_task_graph --project /absolute/project/path brief`.
+`python3 -m devgraph --project /absolute/project/path brief`.
 
 All files and command output are UTF-8, regardless of the system locale. When
 piping output in Windows PowerShell 5.1, first set
 `[Console]::OutputEncoding = [Text.Encoding]::UTF8` so it decodes the text correctly.
+
+### Upgrading from dev_task_graph
+
+DevGraph was called `dev_task_graph` until December 2026. Remove the old package before
+installing, because both contain the former names:
+
+```sh
+python3 -m pip uninstall dev-task-graph
+python3 -m pip install -e .
+```
+
+Existing projects need no change. The `dev-task` command, `python -m dev_task_graph`,
+the `DEV_TASK_*` variables and the project list in `~/.dev-task` still work, and
+`tracking/` files keep their format. A task in progress continues, because files in Git
+metadata keep their former names. `devgraph install-hooks` replaces hooks installed earlier.
 
 ## Bootstrap a new project
 
@@ -38,7 +53,7 @@ piping output in Windows PowerShell 5.1, first set
 3. Run:
 
 ```sh
-dev-task --project /absolute/project/path init --plan /absolute/project-plan.json
+devgraph --project /absolute/project/path init --plan /absolute/project-plan.json
 ```
 
 Review the generated graph, contracts, roadmap, and appended AGENTS.md
@@ -56,19 +71,19 @@ all tracked nodes and are not estimates of effort or production readiness.
 Run the commands with --project when outside the project root:
 
 ```sh
-dev-task status
-dev-task next
-dev-task brief
-dev-task begin
+devgraph status
+devgraph next
+devgraph brief
+devgraph begin
 # Write the contracted test files, then record that they fail.
-dev-task red
+devgraph red
 # Implement the returned contract only; do not edit those tests again.
 # Write docs/RUN_example.md with one actual result per acceptance ID.
-dev-task check
+devgraph check
 # Commit scoped implementation and evidence with Git.
-dev-task finish verified --report docs/RUN_example.md --note "Actual outcome"
+devgraph finish verified --report docs/RUN_example.md --note "Actual outcome"
 # Review and commit the regenerated graph/views before another begin.
-dev-task validate
+devgraph validate
 ```
 
 Use the actual result: verified (all PASS), implemented (some NOT_RUN, no FAIL),
@@ -90,7 +105,7 @@ A contract names its tests (see [examples/plan.json](examples/plan.json)):
 `finish verified` runs the command itself. A failure, a timeout or a syntax error
 is rejected, and nobody can override it. Passing tests are enough only if
 
-- `dev-task red` recorded their failure before any other file changed,
+- `devgraph red` recorded their failure before any other file changed,
 - the test files are unchanged since that record, and
 - every test function in them checks something that comes from the project.
 
@@ -105,7 +120,7 @@ can be forged by a program with full file access; this is not a sandbox.
 ### Claude Code hooks
 
 ```sh
-dev-task install-hooks
+devgraph install-hooks
 ```
 
 This adds two hooks to `.claude/settings.local.json` and keeps other settings. The
@@ -123,8 +138,8 @@ planning decision outside an active session.
 ## Optional continuous execution
 
 ```sh
-dev-task delivery-check --through P03
-dev-task run --through P03
+devgraph delivery-check --through P03
+devgraph run --through P03
 ```
 
 The first command checks the complete milestone, and the second is a plan-only
@@ -132,7 +147,7 @@ preview. To launch an actual trusted CLI worker and allow local scoped commits,
 supply an explicit command and `--execute`:
 
 ```sh
-dev-task run --through P03 --execute \
+devgraph run --through P03 --execute \
   --agent-command-json '["claude","-p","--permission-mode","acceptEdits","--max-budget-usd","2"]' \
   --max-rounds 12 --max-attempts 3 --timeout 900 --max-seconds 3600
 ```
@@ -150,10 +165,10 @@ before enabling execution.
 Both are off until you start them, and need no extra packages.
 
 ```sh
-dev-task view                                # every project you initialized or opened
-dev-task view /path/to/one /path/to/two      # several projects
-dev-task view --scan /path/to/projects       # every tracked project below a folder
-dev-task mcp --access work                   # for an MCP client, over stdio
+devgraph view                                # every project you initialized or opened
+devgraph view /path/to/one /path/to/two      # several projects
+devgraph view --scan /path/to/projects       # every tracked project below a folder
+devgraph mcp --access work                   # for an MCP client, over stdio
 ```
 
 `view` opens an Obsidian-style graph in the browser, or the same tasks as sequential
@@ -167,9 +182,9 @@ Each project keeps its own settings. Show them, or change them with a clean tree
 no active task:
 
 ```sh
-dev-task settings
-dev-task settings --reason "User request" --add-rule "Write reports in Korean" --add-doc docs/STYLE.md
-dev-task settings --reason "User request" --mission "New mission" --rename-objective "P01=New title" --add-objective "Release"
+devgraph settings
+devgraph settings --reason "User request" --add-rule "Write reports in Korean" --add-doc docs/STYLE.md
+devgraph settings --reason "User request" --mission "New mission" --rename-objective "P01=New title" --add-objective "Release"
 ```
 
 Name, mission, objectives, rules and reference documents can change. Rules appear in
@@ -190,12 +205,12 @@ optional verification_only. Use a clean tree and
 no active task:
 
 ```sh
-dev-task add --parent P01.01 --title "Handle missing config" --note "Required to satisfy the original mission" --contract /tmp/child-contract.json --requires P01.01
-dev-task focus P01.01.01 --reason "User-approved follow-up"
+devgraph add --parent P01.01 --title "Handle missing config" --note "Required to satisfy the original mission" --contract /tmp/child-contract.json --requires P01.01
+devgraph focus P01.01.01 --reason "User-approved follow-up"
 ```
 
 Review and commit after each planning change before issuing the next command.
-After resolving a concrete blocker, use `dev-task retry P01.01 --reason "Observed blocker resolved"` and commit the recorded decision. An unused session can be released with `dev-task cancel` only if HEAD and the clean tree are unchanged.
+After resolving a concrete blocker, use `devgraph retry P01.01 --reason "Observed blocker resolved"` and commit the recorded decision. An unused session can be released with `devgraph cancel` only if HEAD and the clean tree are unchanged.
 
 The focus command is not a license for agents to change priorities. Do not
 change root objectives or mission without explicit approval. Changing settings
@@ -220,7 +235,7 @@ target-project/
 ```
 
 Open tracking/index.html in a browser; no local web server needed. This file is a
-snapshot; use `dev-task view` for live updates. The
+snapshot; use `devgraph view` for live updates. The
 Mermaid view contains hierarchy and dependency edges. SVG shows hierarchy.
 The engine is installed once, not copied into each consuming repository.
 

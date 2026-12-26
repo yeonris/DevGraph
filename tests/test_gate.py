@@ -4,7 +4,7 @@ from pathlib import Path
 import sys
 import unittest
 from unittest.mock import patch
-from dev_task_graph import cli, orchestrator as orch, task_directive as task, gate
+from devgraph import cli, orchestrator as orch, task_directive as task, gate
 from tests.test_workflow import Fixture, PLAN
 
 GOOD="""import unittest
@@ -118,7 +118,7 @@ class Gate(Fixture):
                 self.assertFalse((self.root/"tracking").exists())
     def test_brief_explains_the_order(self):
         self.initialize();text=self.call("brief")
-        self.assertIn("dev-task red",text);self.assertIn("python -m unittest tests.test_config",text)
+        self.assertIn("devgraph red",text);self.assertIn("python -m unittest tests.test_config",text)
 
     def supervise(self,action):
         def worker(root,argv,prompt,env,seconds):
@@ -127,7 +127,7 @@ class Gate(Fixture):
             return orch.run(self.root,"P01",["simulated"],max_attempts=1,resume=True)
     def write_result(self,env,code):
         self.put("src/config.py",code)
-        self.put(env["DEV_TASK_REPORT"],"- A1: PASS — claimed\n- A2: PASS — claimed\n")
+        self.put(env["DEVGRAPH_REPORT"],"- A1: PASS — claimed\n- A2: PASS — claimed\n")
     def test_supervisor_accepts_red_then_green(self):
         self.initialize()
         def action(env):

@@ -1,1 +1,1 @@
-__version__ = "0.2.0"
+"""Former name of devgraph. Hooks installed before the rename still run this module."""

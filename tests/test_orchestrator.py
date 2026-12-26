@@ -9,7 +9,7 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import patch
-from dev_task_graph import cli, gate, orchestrator as orch, task_directive as task
+from devgraph import cli, gate, orchestrator as orch, task_directive as task
 
 PLAN=Path(__file__).resolve().parents[1]/"examples/plan.json"
 
@@ -21,9 +21,10 @@ import os,sys
 from pathlib import Path
 root=Path.cwd()
 prompt=sys.stdin.read()
-assert os.environ["DEV_TASK_NODE"] in prompt
-report=Path(os.environ["DEV_TASK_REPORT"])
-node=os.environ["DEV_TASK_NODE"]
+assert os.environ["DEVGRAPH_NODE"] in prompt
+report=Path(os.environ["DEVGRAPH_REPORT"])
+node=os.environ["DEVGRAPH_NODE"]
+assert all(os.environ["DEV_TASK_"+k]==os.environ["DEVGRAPH_"+k] for k in ("NODE","REPORT","TARGET"))
 mode=sys.argv[1]
 if mode=="empty":
     print("Premature summary");sys.exit(0)
@@ -190,7 +191,7 @@ class OrchestratorTests(unittest.TestCase):
         """Run the supervisor with one in-process action(report_path) per invocation."""
         prompts=[]
         def worker(root,argv,prompt,env,seconds):
-            prompts.append(prompt);actions[len(prompts)-1](self.root/env["DEV_TASK_REPORT"])
+            prompts.append(prompt);actions[len(prompts)-1](self.root/env["DEVGRAPH_REPORT"])
             return {"exit_code":0,"timed_out":False,"seconds":0,"output_bytes":0,"output_tail":""}
         with patch.object(orch,"POSIX",True),patch.object(orch,"worker",worker):
             return orch.run(self.root,"P01",["simulated"],**kw),prompts

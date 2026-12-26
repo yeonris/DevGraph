@@ -12,7 +12,7 @@ import threading
 import time
 import unittest
 from unittest import mock
-from dev_task_graph import cli, development_graph as graph, live, mcp_server as mcp, orchestrator as orch, registry, view_server as view
+from devgraph import cli, development_graph as graph, live, mcp_server as mcp, orchestrator as orch, registry, view_server as view
 
 SOURCE=Path(__file__).resolve().parents[1]
 PLAN=SOURCE/"examples/plan.json"
@@ -34,7 +34,7 @@ class Fixture(unittest.TestCase):
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
         self.base=Path(self.tmp.name).resolve();self.home=self.base/"home"
         # Never touch the real list of the person running the tests.
-        for p in (mock.patch.dict(os.environ,DEV_TASK_HOME=str(self.home)),mock.patch.object(registry,"disposable",lambda root:False)):
+        for p in (mock.patch.dict(os.environ,DEVGRAPH_HOME=str(self.home)),mock.patch.object(registry,"disposable",lambda root:False)):
             p.start();self.addCleanup(p.stop)
         self.root=self.project("one")
     def project(self,name,mission=None):
@@ -135,7 +135,7 @@ class Mcp(Fixture):
     def test_stdio_process(self):
         lines=[{"jsonrpc":"2.0","id":i,"method":"tools/call","params":{"_meta":META,"name":n}} for i,n in enumerate(["overview","brief","begin"])]
         env={**os.environ,"PYTHONPATH":str(SOURCE),"PYTHONDONTWRITEBYTECODE":"1","PYTHONUTF8":"0","PYTHONIOENCODING":"cp949"}
-        r=subprocess.run([sys.executable,"-m","dev_task_graph","--project",str(self.root),"mcp","--access","work"],env=env,capture_output=True,timeout=30,
+        r=subprocess.run([sys.executable,"-m","devgraph","--project",str(self.root),"mcp","--access","work"],env=env,capture_output=True,timeout=30,
                          input="\n".join(map(json.dumps,lines)).encode()+b"\n\n")
         self.assertEqual(r.returncode,0,r.stderr)
         replies=[json.loads(l) for l in r.stdout.decode("utf-8").splitlines()]
@@ -253,6 +253,15 @@ class View(Fixture):
         while time.monotonic()<end:
             if [p["name"] for p in next(events)]==["First"]:break
         else:self.fail("A forgotten project stayed listed")
+    def test_project_list_from_before_the_rename(self):
+        old=self.base/"old";old.mkdir();(old/"projects.json").write_text(graph.dumps({"projects":[str(self.root)]}),encoding="utf-8")
+        with mock.patch.dict(os.environ,DEV_TASK_HOME=str(old)),mock.patch.object(registry.Path,"home",return_value=self.base):
+            self.assertEqual(registry.projects(),[])     # an explicit new folder is used alone
+            del os.environ["DEVGRAPH_HOME"]
+            self.assertEqual(registry.projects(),[self.root])
+            registry.forget(self.root);self.assertEqual(registry.projects(),[])
+            self.assertTrue((self.base/".devgraph/projects.json").exists())
+        self.assertIn(str(self.root.name),(old/"projects.json").read_text(encoding="utf-8"))
     def test_view_picks_projects(self):
         shown=[]
         def serve(roots,scan,port,browser,remembered):shown.append((roots,remembered));return 0

@@ -1,2 +1,2 @@
-from .cli import main
+from devgraph.cli import main
 raise SystemExit(main())

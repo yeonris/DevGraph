@@ -54,19 +54,19 @@ def load(root):
 def instruction(root):
     prefix=task.scope_prefix(root).rstrip("/")
     project=prefix or "."
-    return f"""## Goal-directed development (dev_task_graph)
+    return f"""## Goal-directed development (DevGraph)
 
 Read this project's original requirements, docs/ROADMAP.md and docs/NEXT_TASK.md.
-Use the installed dev-task command from the Git repository root:
+Use the installed devgraph command from the Git repository root:
 
-    dev-task --project {project!r} begin
-    dev-task --project {project!r} check
+    devgraph --project {project!r} begin
+    devgraph --project {project!r} check
 
 Follow the selected task contract only. Do not edit the graph, contracts,
 mission, priority order or permitted paths during an active task. New tasks or
 changes in scope require a recorded decision outside an active task. When the
 user asks to change the name, mission, objectives, rules or reference documents,
-use dev-task settings with their reason instead of editing files. Never
+use devgraph settings with their reason instead of editing files. Never
 skip a failed/blocked focus without explicit authorization.
 
 Implement the actual feature and run the required tests. Write a committed
@@ -74,10 +74,10 @@ docs/RUN_*.md report with exactly one line per criterion:
 `- A1: PASS — observed evidence` (or FAIL / NOT_RUN).
 Run check before committing only the allowed feature files and report.
 If the directive lists contracted tests, write them first and run
-`dev-task --project {project!r} red` before implementing; do not edit them later.
+`devgraph --project {project!r} red` before implementing; do not edit them later.
 After that commit, run:
 
-    dev-task --project {project!r} finish verified --report docs/RUN_example.md --note "actual outcome"
+    devgraph --project {project!r} finish verified --report docs/RUN_example.md --note "actual outcome"
 
 Use the actual outcome, not the example blindly. Commit the regenerated graph
 and views before starting another task. If installation or tools are unavailable,
@@ -160,7 +160,7 @@ def ask_person(node,reasons):
     return input("Check the acceptance criteria yourself, then type the task ID to confirm: ").strip()==node
 
 def parser():
-    p=argparse.ArgumentParser(description=__doc__)
+    p=argparse.ArgumentParser(prog="devgraph",description=__doc__)
     p.add_argument("--version",action="version",version=__version__)
     p.add_argument("--project",default=".",help="Git project or subdirectory (default: current directory)")
     sub=p.add_subparsers(dest="cmd",required=True)

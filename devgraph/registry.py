@@ -11,12 +11,18 @@ from pathlib import Path
 from . import development_graph as graph
 
 def path():
+    return Path(os.environ.get("DEVGRAPH_HOME") or Path.home()/".devgraph")/"projects.json"
+
+def former():
+    """List saved before the rename; read until the first save under the new name."""
     return Path(os.environ.get("DEV_TASK_HOME") or Path.home()/".dev-task")/"projects.json"
 
 def projects():
-    try:return [Path(p) for p in json.loads(path().read_text(encoding="utf-8"))["projects"]]
+    source=path()
+    if not source.exists() and not os.environ.get("DEVGRAPH_HOME"):source=former()
+    try:return [Path(p) for p in json.loads(source.read_text(encoding="utf-8"))["projects"]]
     except FileNotFoundError:return []
-    except (ValueError,KeyError,TypeError) as e:raise ValueError(f"Unreadable project list: {path()}") from e
+    except (ValueError,KeyError,TypeError) as e:raise ValueError(f"Unreadable project list: {source}") from e
 
 def save(roots):
     path().parent.mkdir(parents=True,exist_ok=True)
