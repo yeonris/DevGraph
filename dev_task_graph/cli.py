@@ -5,6 +5,8 @@ import subprocess
 import sys
 from pathlib import Path
 from . import development_graph as graph
+from . import registry
+from . import settings
 from . import task_directive as task
 from . import __version__
 from . import orchestrator as orch
@@ -62,7 +64,9 @@ Use the installed dev-task command from the Git repository root:
 
 Follow the selected task contract only. Do not edit the graph, contracts,
 mission, priority order or permitted paths during an active task. New tasks or
-changes in scope require a recorded decision outside an active task. Never
+changes in scope require a recorded decision outside an active task. When the
+user asks to change the name, mission, objectives, rules or reference documents,
+use dev-task settings with their reason instead of editing files. Never
 skip a failed/blocked focus without explicit authorization.
 
 Implement the actual feature and run the required tests. Write a committed
@@ -103,7 +107,8 @@ def init(root,plan):
     cfg={"schema":1,"name":name,"mission":mission,"roots":roots}
     g={"schema":1,"priority":[r["id"] for r in roots],"roots":roots,"nodes":[],"events":[],
        "baseline":{"commit":head,"note":"New project tracking baseline. No historical tests claimed."}}
-    c={"schema":1,"mission":mission,"rules":DEFAULT_RULES+plan.get("rules",[]),"tasks":{}}
+    c={"schema":1,"mission":mission,"rules":DEFAULT_RULES+plan.get("rules",[]),
+       "read":[settings.document(root,p) for p in plan.get("read",[])],"tasks":{}}
     for item in plan["tasks"]:
         key=item["id"]
         g["nodes"].append({"id":key,"parent":key.rsplit(".",1)[0],"title":item["title"],"summary":item["summary"],
@@ -114,15 +119,32 @@ def init(root,plan):
     validate(root,g,c,cfg)
     # Prepare all content, including the existing AGENTS.md, before writing any project files.
     files={CONFIG:graph.dumps(cfg),task.GRAPH:graph.dumps(g),task.CONTRACTS:graph.dumps(c),**graph.views(g,c)}
-    roadmap="# Fixed project roadmap\n\n"+mission+"\n\n"+"\n".join("- "+r["id"]+" — "+r["title"] for r in roots)
-    roadmap+="\n\nSee [current directive](NEXT_TASK.md), [graph](DEVELOPMENT_GRAPH.md), and [interactive tree](../tracking/index.html). Root order and mission may change only by explicit user decision.\n"
-    files["docs/ROADMAP.md"]=roadmap
+    files[settings.ROADMAP]=settings.roadmap(cfg)
     agents=root/"AGENTS.md"
     old=agents.read_text(encoding="utf-8") if agents.exists() else "# Agent instructions\n"
     files["AGENTS.md"]=old.rstrip()+"\n\n"+instruction(root)
     for path in ("docs","tracking"):(root/path).mkdir(exist_ok=True)
-    graph.write_all(root,files)
+    graph.write_all(root,files);registry.remember([root])
     print("Initialized",name,"with",len(roots),"objectives and",len(g["nodes"]),"tasks. Review and commit these tracking files before begin.")
+
+def change_settings(root,g,c,cfg,reason,values):
+    idle(root)
+    path=root/settings.ROADMAP;old=path.read_text(encoding="utf-8") if path.exists() else None
+    before=settings.roadmap(cfg);generated=old in (None,before)
+    g,c,cfg=settings.change(root,g,c,cfg,reason,**values)
+    validate(root,g,c,cfg);graph.audit(g,root)
+    files={CONFIG:graph.dumps(cfg),task.GRAPH:graph.dumps(g),task.CONTRACTS:graph.dumps(c),**graph.views(g,c)}
+    if generated:files[settings.ROADMAP]=settings.roadmap(cfg)
+    graph.write_all(root,files)
+    print("Changed settings:","; ".join(cfg["changes"][-1]["changed"]),"; review and commit.")
+    if not generated and settings.roadmap(cfg)!=before:
+        print("Note:",settings.ROADMAP,"was edited by hand and is unchanged; update its mission and objectives yourself.")
+
+def view_roots(args):
+    """Projects to show, and whether to add the remembered ones."""
+    if args.paths or args.scan:return [project_root(p) for p in args.paths],False
+    current=args.project!="." or (Path(".")/CONFIG).is_file() or not registry.projects()
+    return ([project_root(args.project)] if current else []),True
 
 def idle(root):
     if task.session_path(root).exists():raise ValueError("Active task: planning changes prohibited")
@@ -144,6 +166,23 @@ def parser():
     sub=p.add_subparsers(dest="cmd",required=True)
     a=sub.add_parser("init");a.add_argument("--plan",required=True,type=Path)
     for cmd in ("status","next","brief","begin","check","validate","render"):sub.add_parser(cmd)
+    m=sub.add_parser("mcp",help="Serve this project to an MCP client over stdio (optional)")
+    m.add_argument("--access",choices=["read","work","plan"],default="read",help="read: inspect only; work: also begin/finish/cancel; plan: also add/focus/retry (default: read)")
+    v=sub.add_parser("view",help="Open the live graph in a browser (optional, read-only)")
+    v.add_argument("paths",nargs="*",help="Project directories (default: every project initialized or opened before)")
+    v.add_argument("--scan",action="append",default=[],type=Path,metavar="DIR",help="Also show every tracked project found below DIR")
+    v.add_argument("--port",type=int,default=8765,help="Local port, 0 for any free one (default: 8765)")
+    v.add_argument("--no-open",action="store_true",help="Do not open a browser")
+    j=sub.add_parser("projects",help="List the projects shown by view")
+    j.add_argument("--forget",metavar="PATH",help="Remove one from the list; its files stay unchanged")
+    t=sub.add_parser("settings",help="Show the project's settings, or change them with options")
+    t.add_argument("--reason",help="The user's decision; required for a change")
+    t.add_argument("--name");t.add_argument("--mission")
+    t.add_argument("--add-objective",action="append",metavar="TITLE");t.add_argument("--rename-objective",action="append",metavar="ID=TITLE")
+    t.add_argument("--remove-objective",action="append",metavar="ID",help="Only without tasks")
+    t.add_argument("--add-rule",action="append",metavar="TEXT");t.add_argument("--remove-rule",action="append",metavar="NUMBER|TEXT")
+    t.add_argument("--add-doc",action="append",metavar="PATH",help="Document to read before every task")
+    t.add_argument("--remove-doc",action="append",metavar="NUMBER|PATH")
     a=sub.add_parser("add");a.add_argument("--parent",required=True);a.add_argument("--title",required=True);a.add_argument("--note",required=True);a.add_argument("--requires",nargs="*",default=[]);a.add_argument("--contract",required=True,type=Path)
     a=sub.add_parser("focus");a.add_argument("id");a.add_argument("--reason",required=True)
     a=sub.add_parser("retry");a.add_argument("id");a.add_argument("--reason",required=True)
@@ -175,8 +214,24 @@ def main(argv=None):
     utf8_output()
     args=parser().parse_args(argv)
     try:
+        if args.cmd=="view":
+            from . import view_server
+            scan=[p.expanduser().resolve() for p in args.scan]
+            if not all(p.is_dir() for p in scan):raise ValueError("Scan directory does not exist")
+            roots,remembered=view_roots(args)
+            found=[p for base in scan for p in view_server.discover(base)]
+            registry.remember(p for p in roots+found if (p/CONFIG).is_file())
+            return view_server.serve(roots,scan,args.port,not args.no_open,remembered)
+        if args.cmd=="projects":
+            if args.forget:registry.forget(Path(args.forget).expanduser().resolve());print("Removed from the list; project files are unchanged.")
+            for p in registry.projects():print(p,"" if (p/CONFIG).is_file() else "(not found)")
+            return 0
         root=project_root(args.project)
-        if args.cmd in {"init","begin","check","finish","add","focus","retry","cancel","render"} and orch.git_path(root,orch.LOCK).exists():
+        if args.cmd=="mcp":
+            from . import mcp_server
+            return mcp_server.serve(root,args.access)
+        values={k:v for k,v in vars(args).items() if v is not None and k in settings.change.__kwdefaults__} if args.cmd=="settings" else {}
+        if (values or args.cmd in {"init","begin","check","finish","add","focus","retry","cancel","render"}) and orch.git_path(root,orch.LOCK).exists():
             raise ValueError("Foreground supervisor active; manual mutations/checks are locked")
         if args.cmd=="init":init(root,load_json(args.plan));return 0
         if args.cmd=="hook":
@@ -200,7 +255,10 @@ def main(argv=None):
             result=orch.run(root,args.through,argv,max_rounds=args.max_rounds,max_attempts=args.max_attempts,timeout=args.timeout,max_seconds=args.max_seconds,resume=args.resume)
             print(json.dumps(result,indent=2))
             return 0 if result["ready"] else 2
-        if cmd=="validate":print("Validated",len(g["nodes"]),"nodes,",len(c["tasks"]),"contracts,",graph.audit(g,root),"committed evidence pairs")
+        if cmd=="settings":
+            if values or args.reason:change_settings(root,g,c,cfg,args.reason,values)
+            else:print(settings.show(c,cfg))
+        elif cmd=="validate":print("Validated",len(g["nodes"]),"nodes,",len(c["tasks"]),"contracts,",graph.audit(g,root),"committed evidence pairs")
         elif cmd=="status":
             for r in g["roots"]:
                 ns=[n for n in g["nodes"] if n["id"].startswith(r["id"]+".")]
