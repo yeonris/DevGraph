@@ -11,7 +11,7 @@ Resume game development first. Revisit this backlog only on explicit request.
 | E02 | GraphRAG | Retrieve relevant task, code, report and failed-attempt context | Index project-local authorized sources, retrieve by active node with source paths and commit IDs, compare retrieval relevance against a simple baseline. No unrelated context injection. |
 | E03 | Agent orchestration (serial foundation implemented; parallel extension pending) | Allocate independent tasks without overlapping changes | Dependency-ready tasks assigned to isolated worktrees with explicit contracts and conflict detection; preserve serial fallback. No unattended external actions. |
 | E04 | Supervisor review | Check actual deliverables against the mission | Separate reviewer compares diff, tests and acceptance evidence; report uncertain or failed criteria, do not equate model judgment with proof. |
-| E05 | MCP server | Expose the common engine to compatible agents | Typed read/plan/session tools, explicit mutation boundaries, project isolation and audited calls; test with a local client. |
+| E05 | MCP server (implemented over stdio, see INTEGRATIONS.md) | Expose the common engine to compatible agents | Typed read/plan/session tools, explicit mutation boundaries, project isolation and audited calls; test with a local client. |
 | E06 | CI integration | Catch scope or evidence violations before merging | Reproducible check against pinned task baseline and reviewed contract; fail on missing evidence or unauthorized paths. No automatic policy promotion. |
 
 ## Preconditions and design constraints

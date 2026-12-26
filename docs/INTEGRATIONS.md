@@ -1,0 +1,83 @@
+# Live graph and MCP server
+
+Two optional commands. Neither changes the default workflow, and both use the
+standard library only.
+
+## Live graph: `dev-task view`
+
+```sh
+dev-task --project /path/to/project view
+dev-task view --scan /path/to/projects --port 8765 --no-open
+```
+
+A read-only page in the style of Obsidian's graph view. It is not an Obsidian
+plugin and does not need Obsidian.
+
+- **Projects:** each project has its own graph. Switch at the bottom left.
+  `--scan` looks three levels deep, skips hidden folders, and picks up new projects
+  while running. A listed project without a graph appears after `init`.
+- **Graph:** drag, zoom, and hover to highlight connections. Lines are hierarchy;
+  arrows go from a prerequisite to the task that needs it. The purple ring marks the
+  next task, the pulsing one the active task.
+- **Flow (top left switch):** the same tasks as blocks in sequence. Columns are steps:
+  a task sits one step after its last prerequisite. Rows are objectives. The number in a
+  block is the order of work: finished tasks as they happened, then the order the engine
+  picks if every task succeeds. Green links are satisfied prerequisites. Hovering
+  highlights everything before and after a task. A long flow opens at the current task
+  and follows it until you move the view.
+- **Settings (top right):** search, status groups, a local graph around the
+  selection, display and forces.
+- **Task note (right):** contract, criteria with results, evidence, links and history.
+- **Quick switcher:** Ctrl+O. The page is Korean or English by browser language;
+  `?lang=en` or `?lang=ko` overrides it.
+
+What updates by itself: begin, finish, cancel, retry, focus and added tasks within
+about a second; files changed in the active task within about three seconds, with files
+outside the contract marked. If the graph files become invalid, the last valid graph
+stays visible with the error.
+
+The server listens on 127.0.0.1 only, accepts only reads, and rejects other host names.
+Other programs and users on the same computer can read the page while it runs. It stops
+with Ctrl+C. It never takes Git's index lock.
+
+## MCP server: `dev-task mcp`
+
+Serves one project over stdio. The client starts it. For Claude Code:
+
+```sh
+claude mcp add dev-task -- dev-task --project /path/to/project mcp --access work
+```
+
+Clients configured with JSON use:
+
+```json
+{"mcpServers": {"dev-task": {"command": "dev-task",
+  "args": ["--project", "/path/to/project", "mcp", "--access", "work"]}}}
+```
+
+| `--access` | Tools |
+|---|---|
+| `read` (default) | overview, get_task, brief, check, delivery_check |
+| `work` | also begin, finish, cancel |
+| `plan` | also add_task, focus, retry |
+
+- Every change runs the same command, checks and supervisor lock as in a terminal.
+  Tools above the chosen level are not offered. `plan` lets the agent change the plan,
+  so grant it only if you want that; the server cannot verify that you approved a change.
+- Tools take no project path. One server reaches one project.
+- It never edits source files or commits. The agent needs its own way to do that, so in
+  an app without file and Git access only the read tools are useful.
+- Calls to `work` and `plan` tools are logged in the worktree's Git metadata as
+  `dev_task_graph_mcp.jsonl`. The log is local and not committed.
+- `run` (the supervisor) is not available through MCP.
+
+Protocol: 2026-07-28, and clients that use `initialize` (2024-11-05 to 2025-11-25).
+
+## Observed verification (2026-12-26)
+
+- Windows 11, Python 3.14 and 3.15: 11 integration tests with real Git projects, a real
+  stdio process and the live event stream.
+- The official MCP Python SDK 2.4.1 client connected in both protocol modes and completed
+  check, finish and begin on a disposable project while the open page followed along.
+- The page was checked in a Chromium browser, in light and dark themes and at phone width.
+- Not tested: Claude Code or another agent application as the client.

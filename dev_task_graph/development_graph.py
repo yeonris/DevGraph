@@ -6,6 +6,7 @@ import re
 import subprocess
 from pathlib import Path
 import tempfile
+import time
 
 ROOT=Path(__file__).resolve().parents[1]
 STATUSES=("open","implemented","verified","failed","blocked","in_progress")
@@ -235,12 +236,20 @@ def render_svg(g):
 def dumps(value):
     return json.dumps(value,indent=2,ensure_ascii=False)+"\n"
 
+def replace(source,path):
+    """Windows refuses to replace a file while another process, such as the live viewer, reads it."""
+    for wait in (.02,.05,.1,.2,None):
+        try:return source.replace(path)
+        except PermissionError:
+            if wait is None:raise
+            time.sleep(wait)
+
 def write(path,text):
     name=None
     try:
         with tempfile.NamedTemporaryFile(mode="w",encoding="utf-8",dir=path.parent,delete=False) as f:
             name=f.name;f.write(text)
-        Path(name).replace(path)
+        replace(Path(name),path)
     except BaseException:
         if name:Path(name).unlink(missing_ok=True)
         raise

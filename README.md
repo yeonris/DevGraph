@@ -108,6 +108,22 @@ blocked results, and stops at the requested objective, a documented blocker,
 or a configured execution limit. Read [the supervisor guide](docs/ORCHESTRATOR.md)
 before enabling execution.
 
+## Optional: live graph and MCP
+
+Both are off until you start them, and need no extra packages.
+
+```sh
+dev-task view                                # this project
+dev-task view /path/to/one /path/to/two      # several projects
+dev-task view --scan /path/to/projects       # every tracked project below a folder
+dev-task mcp --access work                   # for an MCP client, over stdio
+```
+
+`view` opens an Obsidian-style graph in the browser, or the same tasks as sequential
+blocks, and updates it while tasks begin, files change and outcomes are recorded. `mcp` lets a compatible agent use the workflow
+as typed tools; it is read-only unless `--access` allows more. See
+[live graph and MCP](docs/INTEGRATIONS.md).
+
 ## Expand the graph
 
 Prepare a contract JSON file containing goal, steps, acceptance (A1, A2...),
@@ -144,7 +160,8 @@ target-project/
     RUN_*.md            committed actual evidence
 ```
 
-Open tracking/index.html in a browser; no local web server needed. The
+Open tracking/index.html in a browser; no local web server needed. This file is a
+snapshot; use `dev-task view` for live updates. The
 Mermaid view contains hierarchy and dependency edges. SVG shows hierarchy.
 The engine is installed once, not copied into each consuming repository.
 
@@ -161,6 +178,7 @@ The engine is installed once, not copied into each consuming repository.
   before they happen, inspect ignored files or external tools, or authenticate
   user approvals. An agent with unrestricted filesystem access can bypass it.
 - No persistent daemon, hosted service, automatic remote upload or Git push.
+  The optional viewer listens on 127.0.0.1 only, and only while it runs.
   Manual mode is unchanged; optional foreground execution is bounded and
   requires an explicitly configured executable and local commit permission.
   History starts from initialization. Generated views remain deterministic.

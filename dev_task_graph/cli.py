@@ -134,6 +134,13 @@ def parser():
     sub=p.add_subparsers(dest="cmd",required=True)
     a=sub.add_parser("init");a.add_argument("--plan",required=True,type=Path)
     for cmd in ("status","next","brief","begin","check","validate","render"):sub.add_parser(cmd)
+    m=sub.add_parser("mcp",help="Serve this project to an MCP client over stdio (optional)")
+    m.add_argument("--access",choices=["read","work","plan"],default="read",help="read: inspect only; work: also begin/finish/cancel; plan: also add/focus/retry (default: read)")
+    v=sub.add_parser("view",help="Open the live graph in a browser (optional, read-only)")
+    v.add_argument("paths",nargs="*",help="Project directories (default: --project)")
+    v.add_argument("--scan",action="append",default=[],type=Path,metavar="DIR",help="Also show every tracked project found below DIR")
+    v.add_argument("--port",type=int,default=8765,help="Local port, 0 for any free one (default: 8765)")
+    v.add_argument("--no-open",action="store_true",help="Do not open a browser")
     a=sub.add_parser("add");a.add_argument("--parent",required=True);a.add_argument("--title",required=True);a.add_argument("--note",required=True);a.add_argument("--requires",nargs="*",default=[]);a.add_argument("--contract",required=True,type=Path)
     a=sub.add_parser("focus");a.add_argument("id");a.add_argument("--reason",required=True)
     a=sub.add_parser("retry");a.add_argument("id");a.add_argument("--reason",required=True)
@@ -161,7 +168,16 @@ def main(argv=None):
     utf8_output()
     args=parser().parse_args(argv)
     try:
+        if args.cmd=="view":
+            from . import view_server
+            scan=[p.expanduser().resolve() for p in args.scan]
+            if not all(p.is_dir() for p in scan):raise ValueError("Scan directory does not exist")
+            roots=[project_root(p) for p in args.paths or ([] if scan else [args.project])]
+            return view_server.serve(roots,scan,args.port,not args.no_open)
         root=project_root(args.project)
+        if args.cmd=="mcp":
+            from . import mcp_server
+            return mcp_server.serve(root,args.access)
         if args.cmd in {"init","begin","check","finish","add","focus","retry","cancel","render"} and orch.git_path(root,orch.LOCK).exists():
             raise ValueError("Foreground supervisor active; manual mutations/checks are locked")
         if args.cmd=="init":init(root,load_json(args.plan));return 0
