@@ -16,6 +16,9 @@ dev-task = "dev_task_graph.cli:main"
 [tool.setuptools.packages.find]
 include = ["dev_task_graph*"]
 
+[tool.setuptools.package-data]
+dev_task_graph = ["viewer/*"]
+
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
