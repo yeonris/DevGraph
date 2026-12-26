@@ -31,6 +31,10 @@
           "src/config.py",
           "tests/test_config.py"
         ],
+        "tests": {
+          "command": ["python", "-m", "unittest", "tests.test_config"],
+          "files": ["tests/test_config.py"]
+        },
         "read": [
           "README.md"
         ],
@@ -62,6 +66,10 @@
           "src/service.py",
           "tests/test_service.py"
         ],
+        "tests": {
+          "command": ["python", "-m", "unittest", "tests.test_service"],
+          "files": ["tests/test_service.py"]
+        },
         "read": [
           "README.md"
         ],

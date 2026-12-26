@@ -24,9 +24,11 @@ ACCESS=("read","work","plan")
 AUDIT="dev_task_graph_mcp.jsonl"
 INSTRUCTIONS="""Goal-constrained development tasks for one Git project.
 Call brief for the assigned task and work only on it, inside its allowed files.
-begin, then implement, call check, commit with Git yourself, then finish with the
+begin; if the directive lists contracted tests, write only those and call red before
+implementing; then implement, call check, commit with Git yourself, then finish with the
 actual outcome, then commit the regenerated tracking files. This server never edits
-source files or commits. A finish outcome is your own report, so record FAIL and
+source files or commits. finish verified runs the contracted tests; if it asks for a
+person, tell the user to confirm in a terminal. Your report is still yours: record FAIL and
 NOT_RUN honestly. Use add_task, focus, retry and change_settings only when the user
 approved it."""
 
@@ -85,6 +87,8 @@ def change_settings(root,a):
 
 CONTRACT={"type":"object","description":"Bounded contract; acceptance IDs are A1, A2, ... and paths are exact relative files",
     "properties":{"goal":TEXT,"steps":IDS,"paths":IDS,"read":IDS,"exclude":IDS,"verification_only":{"type":"boolean"},
+        "tests":{"type":"object","description":"Command that must fail before and pass after the implementation; files are among paths. Without tests a person must confirm verified",
+            "properties":{"command":IDS,"files":IDS,"timeout":{"type":"integer"}},"required":["command","files"]},
         "acceptance":{"type":"array","items":{"type":"object","properties":{"id":TEXT,"text":TEXT},"required":["id","text"]}}},
     "required":["goal","steps","acceptance","paths","read","exclude"]}
 
@@ -101,7 +105,9 @@ TOOLS={
     "delivery_check":tool("read","Milestone check","Whether every task through an objective such as P02 is verified.",
         lambda r,a:command(r,"delivery-check","--through="+a["through"]),{"through":TEXT},["through"]),
     "begin":tool("work","Begin task","Start the next task, or return the active one. Needs a clean worktree.",lambda r,a:command(r,"begin")),
-    "finish":tool("work","Finish task","Record the actual outcome from a committed docs/RUN_*.md report.",
+    "red":tool("work","Record failing tests","Run the contracted tests after writing only their files, and record that they fail before the implementation.",
+        lambda r,a:command(r,"red")),
+    "finish":tool("work","Finish task","Record the actual outcome from a committed docs/RUN_*.md report. verified runs the contracted tests first, which can take minutes.",
         lambda r,a:command(r,"finish","--report="+a["report"],"--note="+a["note"],a["status"]),
         {"status":{"type":"string","enum":["verified","implemented","failed","blocked"]},"report":TEXT,"note":TEXT},["status","report","note"]),
     "cancel":tool("work","Cancel unused task","Release an active task that has no changes or commits.",lambda r,a:command(r,"cancel")),
@@ -119,8 +125,8 @@ TOOLS={
 
 def problem(schema,value,where="arguments"):
     """First violation of the small JSON Schema subset used above, or None."""
-    kind={"string":str,"array":list,"object":dict,"boolean":bool}[schema["type"]]
-    if not isinstance(value,kind):return where+" must be a "+schema["type"]
+    kind={"string":str,"array":list,"object":dict,"boolean":bool,"integer":int}[schema["type"]]
+    if not isinstance(value,kind):return where+" must be of type "+schema["type"]
     if "enum" in schema and value not in schema["enum"]:return where+" must be one of "+", ".join(schema["enum"])
     if kind is str and len(value.strip())<schema.get("minLength",0):return where+" must not be empty"
     if kind is list:

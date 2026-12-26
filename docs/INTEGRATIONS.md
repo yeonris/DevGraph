@@ -67,12 +67,15 @@ Clients configured with JSON use:
 | `--access` | Tools |
 |---|---|
 | `read` (default) | overview, get_task, brief, check, delivery_check |
-| `work` | also begin, finish, cancel |
+| `work` | also begin, red, finish, cancel |
 | `plan` | also add_task, focus, retry, change_settings |
 
 - Every change runs the same command, checks and supervisor lock as in a terminal.
   Tools above the chosen level are not offered. `plan` lets the agent change the plan,
   so grant it only if you want that; the server cannot verify that you approved a change.
+- `finish` with verified runs the contracted tests, as in a terminal. When they do not prove
+  the outcome, only a person can confirm it, with `finish verified ... --confirm` in a
+  terminal; MCP has no way to do that.
 - Tools take no project path. One server reaches one project.
 - It never edits source files or commits. The agent needs its own way to do that, so in
   an app without file and Git access only the read tools are useful.
@@ -84,7 +87,7 @@ Protocol: 2026-07-28, and clients that use `initialize` (2024-11-05 to 2025-11-2
 
 ## Observed verification (2026-12-26)
 
-- Windows 11, Python 3.14: 19 integration tests with real Git projects, a real
+- Windows 11, Python 3.14: 20 integration tests with real Git projects, a real
   stdio process and the live event stream.
 - The official MCP Python SDK 2.4.1 client connected in both protocol modes and completed
   check, finish and begin on a disposable project while the open page followed along.

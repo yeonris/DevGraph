@@ -127,8 +127,10 @@ before sharing. They are not automatically committed or uploaded.
 
 This is a serial foreground supervisor, not a persistent service or a
 parallel scheduler. It cannot force a ChatGPT chat session to continue,
-and it does not independently execute or authenticate worker-reported
-test commands. It does not enforce OS sandboxing, inspect ignored assets,
+and it cannot authenticate everything a worker reports. It runs the contracted
+tests before accepting verified: a failure is returned to the worker, and it stops
+with person_confirmation_required when the tests do not prove the outcome (see
+"Proof for verified" in the README). It does not enforce OS sandboxing, inspect ignored assets,
 or prevent a hostile agent from tampering with files before detection.
 Use trusted agents and separate clean worktrees.
 

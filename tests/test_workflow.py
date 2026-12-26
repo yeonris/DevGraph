@@ -16,6 +16,14 @@ PLAN=Path(__file__).resolve().parents[1]/"examples/plan.json"
 def git(root,*args):
     return subprocess.check_output(["git",*args],cwd=root,text=True).strip()
 
+CONFIG_TEST="""import unittest
+from src.config import VALUE
+
+class ConfigTest(unittest.TestCase):
+    def test_value(self):
+        self.assertEqual(VALUE, 2)
+"""
+
 class Fixture(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory()
@@ -39,6 +47,8 @@ class Fixture(unittest.TestCase):
         self.call("init","--plan",str(PLAN))
         self.assertIn("Preserve me.",(self.root/"AGENTS.md").read_text(encoding="utf-8"))
         self.commit("tracking init")
+    def write_test(self):
+        (self.root/"tests").mkdir();(self.root/"tests/test_config.py").write_text(CONFIG_TEST,encoding="utf-8")
 
 class Workflow(Fixture):
     def test_end_to_end_and_resume(self):
@@ -48,6 +58,7 @@ class Workflow(Fixture):
         first=task.read_session(self.root)
         self.call("begin");self.assertEqual(first,task.read_session(self.root))
         self.call("render",success=False)
+        self.write_test();self.call("red")
         (self.root/"src/config.py").write_text("VALUE=2\n",encoding="utf-8")
         report="docs/RUN_config.md"
         (self.root/report).write_text("- A1: PASS — fixture valid/invalid\n- A2: NOT_RUN — fixture only\n",encoding="utf-8")
@@ -119,7 +130,7 @@ class Workflow(Fixture):
 class Atomicity(Fixture):
     """A failed finish must leave the graph, views and session as they were."""
     def ready_to_finish(self):
-        self.initialize();self.call("begin")
+        self.initialize();self.call("begin");self.write_test();self.call("red")
         (self.root/"src/config.py").write_text("VALUE=2\n",encoding="utf-8")
         (self.root/"docs/RUN_x.md").write_text("- A1: PASS — fixture\n- A2: PASS — fixture\n",encoding="utf-8")
         self.commit("work")
@@ -161,6 +172,7 @@ class LocaleIndependence(Fixture):
         self.cli("init","--plan",str(plan));self.commit("init")
         self.assertIn(data["mission"],self.cli("brief"))
         self.assertIn("P01.01 — ",self.cli("begin"))
+        self.write_test();self.cli("red")
         (self.root/"src/config.py").write_text("VALUE=2\n",encoding="utf-8")
         (self.root/"docs/RUN_x.md").write_text("- A1: PASS — 확인\n- A2: PASS — 확인\n",encoding="utf-8")
         self.cli("check");self.commit("work")

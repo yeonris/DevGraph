@@ -9,7 +9,7 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import patch
-from dev_task_graph import cli, orchestrator as orch, task_directive as task
+from dev_task_graph import cli, gate, orchestrator as orch, task_directive as task
 
 PLAN=Path(__file__).resolve().parents[1]/"examples/plan.json"
 
@@ -77,6 +77,8 @@ class OrchestratorTests(unittest.TestCase):
         git(self.repo,"add",".");git(self.repo,"commit","-qm","tracking")
         self.agent=Path(self.tmp.name)/"agent.py";self.agent.write_text(AGENT,encoding="utf-8")
         self.counter=Path(self.tmp.name)/"counter"
+        # These cases cover the supervisor loop; test_gate.py covers the test evidence.
+        proof=patch.object(gate,"verify",return_value={"by":"tests"});proof.start();self.addCleanup(proof.stop)
     def invoke(self,mode,through="P02",**kw):
         with patch.dict(os.environ,{"TEST_AGENT_COUNTER":str(self.counter)}):
             return orch.run(self.root,through,[sys.executable,str(self.agent),mode],max_seconds=20,**kw)

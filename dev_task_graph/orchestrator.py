@@ -15,6 +15,7 @@ from pathlib import Path
 
 from . import development_graph as graph
 from . import task_directive as task
+from . import gate
 
 LOG_LIMIT=65536
 POSIX=os.name=="posix"
@@ -224,6 +225,8 @@ def run(root,through,argv,*,max_rounds=12,max_attempts=3,timeout=900,max_seconds
 Delivery target: through {through}. This invocation is ONLY for {key}.
 Do the actual scoped implementation and tests. Write/update exactly {report}
 with the acceptance lines specified above and fresh concrete observations.
+If the directive lists contracted tests, write them first and run `dev-task red`
+before implementing; it is the only dev-task command you may run here.
 Do NOT stage, commit, call finish/begin/cancel, alter graph/contracts/project
 configuration, or start background agents. The supervisor will audit and commit.
 Do not change external systems, publish or push. Keep failures disabled.
@@ -259,12 +262,23 @@ Existing scoped changes: {", ".join(sorted(paths)) or "none"}
                 previous="Incomplete outcome: "+str(e)
                 record("retry",node=key,reason=previous)
                 continue
+            verification=None
+            if status=="verified":
+                try:verification=gate.verify(root,s,c["tasks"][key])
+                except gate.TestsFailed as e:
+                    previous=str(e)
+                    record("retry",node=key,reason=previous)
+                    continue
+                except gate.NeedsPerson as e:
+                    record("person_required",node=key,reason=str(e))
+                    return result("person_confirmation_required")
+                if audit_worker(root,g,c,cfg,s,report)!=paths:raise ValueError("The tests changed or created tracked files")
             try:commit_paths(root,paths,"task "+key+": "+status+" implementation evidence",check=True)
             except WhitespaceError as e:
                 previous="Whitespace errors or conflict markers; fix them and update the report: "+str(e)
                 record("retry",node=key,reason=previous)
                 continue
-            task.finish(root,g,c,s,status,report,"Supervisor recorded worker acceptance outcomes (self-reported evidence)")
+            task.finish(root,g,c,s,status,report,"Supervisor recorded worker acceptance outcomes",verification=verification)
             expected={task.GRAPH,*cli.VIEWS}
             changed=task.changed(root,task.git(root,"rev-parse","HEAD").strip())
             if not changed or not changed<=expected:raise ValueError("Unexpected graph finalization changes")
