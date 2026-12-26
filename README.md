@@ -22,6 +22,10 @@ standard library only. Building/installing requires setuptools. Alternatively,
 without installation, set PYTHONPATH to this source directory and run
 `python3 -m dev_task_graph --project /absolute/project/path brief`.
 
+All files and command output are UTF-8, regardless of the system locale. When
+piping output in Windows PowerShell 5.1, first set
+`[Console]::OutputEncoding = [Text.Encoding]::UTF8` so it decodes the text correctly.
+
 ## Bootstrap a new project
 
 1. Use a Git repository with an existing baseline commit and a clean working tree.
@@ -170,7 +174,9 @@ The engine is installed once, not copied into each consuming repository.
 python3 -B -m unittest discover -s tests -v
 ```
 
-Tests use disposable Git repositories, not actual game repositories.
+Tests use disposable Git repositories, not actual game repositories. Cases that
+launch a real worker process are skipped on Windows, where execution is unsupported.
+GitHub Actions runs the suite on Linux and Windows.
 
 ## Future extensions
 
