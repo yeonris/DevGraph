@@ -1,8 +1,8 @@
 """Portable CLI. Manual mode is default; agent execution is explicit opt-in."""
 import argparse
 import json
-import re
 import subprocess
+import sys
 from pathlib import Path
 from . import development_graph as graph
 from . import task_directive as task
@@ -18,9 +18,6 @@ DEFAULT_RULES=[
     "Record actual results, including FAIL and NOT_RUN. Do not treat test counts or task counts as product completeness.",
     "Do not modify other projects, external services or publish without authorization."
 ]
-
-def save_json(path,value):
-    graph.write(path,json.dumps(value,indent=2,ensure_ascii=False)+"\n")
 
 def load_json(path):
     return json.loads(Path(path).read_text(encoding="utf-8"))
@@ -110,17 +107,16 @@ def init(root,plan):
     if not g["nodes"]:raise ValueError("Provide at least one scoped task")
     if plan.get("focus"):g["focus"]=plan["focus"]
     validate(root,g,c,cfg)
-    # Pre-render all content before writing any project files.
-    rendered=(graph.render_md(g),task.brief(g,c),graph.render_html(g),graph.render_svg(g))
-    for path in ("docs","tracking"):(root/path).mkdir(exist_ok=True)
-    for path,data in ((CONFIG,cfg),(task.GRAPH,g),(task.CONTRACTS,c)):save_json(root/path,data)
+    # Prepare all content, including the existing AGENTS.md, before writing any project files.
+    files={CONFIG:graph.dumps(cfg),task.GRAPH:graph.dumps(g),task.CONTRACTS:graph.dumps(c),**graph.views(g,c)}
     roadmap="# Fixed project roadmap\n\n"+mission+"\n\n"+"\n".join("- "+r["id"]+" — "+r["title"] for r in roots)
     roadmap+="\n\nSee [current directive](NEXT_TASK.md), [graph](DEVELOPMENT_GRAPH.md), and [interactive tree](../tracking/index.html). Root order and mission may change only by explicit user decision.\n"
-    graph.write(root/"docs/ROADMAP.md",roadmap)
-    for path,content in zip(VIEWS,rendered):graph.write(root/path,content)
+    files["docs/ROADMAP.md"]=roadmap
     agents=root/"AGENTS.md"
     old=agents.read_text(encoding="utf-8") if agents.exists() else "# Agent instructions\n"
-    graph.write(agents,old.rstrip()+"\n\n"+instruction(root))
+    files["AGENTS.md"]=old.rstrip()+"\n\n"+instruction(root)
+    for path in ("docs","tracking"):(root/path).mkdir(exist_ok=True)
+    graph.write_all(root,files)
     print("Initialized",name,"with",len(roots),"objectives and",len(g["nodes"]),"tasks. Review and commit these tracking files before begin.")
 
 def idle(root):
@@ -129,9 +125,7 @@ def idle(root):
 
 def update_plan(root,g,c,cfg):
     validate(root,g,c,cfg);graph.audit(g,root)
-    # Validate generated views before storing planning changes.
-    graph.render_md(g);graph.render_html(g);graph.render_svg(g);task.brief(g,c)
-    save_json(root/task.GRAPH,g);save_json(root/task.CONTRACTS,c);graph.render(g,root)
+    graph.write_all(root,{task.GRAPH:graph.dumps(g),task.CONTRACTS:graph.dumps(c),**graph.views(g,c)})
 
 def parser():
     p=argparse.ArgumentParser(description=__doc__)
@@ -158,7 +152,13 @@ def parser():
     f=sub.add_parser("finish");f.add_argument("status",choices=["verified","implemented","failed","blocked"]);f.add_argument("--report",required=True);f.add_argument("--note",required=True)
     return p
 
+def utf8_output():
+    """Directives contain non-ASCII text; do not depend on the locale code page (e.g. cp949)."""
+    for stream in (sys.stdout,sys.stderr):
+        if hasattr(stream,"reconfigure"):stream.reconfigure(encoding="utf-8")
+
 def main(argv=None):
+    utf8_output()
     args=parser().parse_args(argv)
     try:
         root=project_root(args.project)
@@ -195,7 +195,7 @@ def main(argv=None):
             print(task.brief(g,c,s["node"] if s else None))
         elif cmd=="render":
             if task.session_path(root).exists():raise ValueError("Do not regenerate planning views during an active task")
-            graph.render(g,root);print("Rendered Markdown, HTML and SVG")
+            graph.write_all(root,graph.views(g,c));print("Rendered Markdown, HTML and SVG")
         elif cmd=="begin":
             s=task.start(root,g,c)
             print("Active:",s["node"],"base:",s["base"]);print(task.brief(g,c,s["node"]))
@@ -233,7 +233,7 @@ def main(argv=None):
             update_plan(root,g,c,cfg);print("Recorded focus",n["id"],"; review and commit.")
         return 0
     except (OSError,ValueError,KeyError,TypeError,subprocess.CalledProcessError) as e:
-        print("Rejected:",e,file=__import__("sys").stderr)
+        print("Rejected:",e,file=sys.stderr)
         return 1
 
 if __name__=="__main__":raise SystemExit(main())

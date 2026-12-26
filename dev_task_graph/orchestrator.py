@@ -17,6 +17,7 @@ from . import development_graph as graph
 from . import task_directive as task
 
 LOG_LIMIT=65536
+POSIX=os.name=="posix"
 LOCK="dev_task_graph_orchestrator.lock"
 
 def pending(g,through):
@@ -48,7 +49,7 @@ def command_from_json(raw):
 
 def worker(root,argv,prompt,env,seconds):
     """Bound output memory and process time; terminate the foreground process group."""
-    if os.name!="posix":raise ValueError("Foreground execution currently requires POSIX")
+    if not POSIX:raise ValueError("Foreground execution currently requires POSIX")
     tail=bytearray()
     size=0
     timed_out=False
@@ -120,16 +121,32 @@ def audit_worker(root,g,c,cfg,s,expected_report):
             raise ValueError("Symlink or escaped path in worker changes: "+p)
     return paths
 
-def commit_paths(root,paths,message):
+class WhitespaceError(ValueError):
+    """git diff --check rejected the worker's text; the worker can correct it."""
+
+def check_whitespace(root):
+    r=subprocess.run(["git","diff","--cached","--check"],cwd=root,capture_output=True)
+    if r.returncode==0:return
+    found=[l for l in r.stdout.decode("utf-8",errors="replace").splitlines() if l and l[0] not in "+- "]
+    if not found:r.check_returncode()
+    raise WhitespaceError("; ".join(found[:10]))
+
+def commit_paths(root,paths,message,check=False):
+    """Commit exactly these paths. On failure, unstage them; file contents are never touched."""
     if not paths:raise ValueError("No changed files to commit")
     if staged(root):raise ValueError("Unexpected staged changes")
     paths=sorted(paths)
-    subprocess.run(["git","add","--",*paths],cwd=root,check=True,capture_output=True)
-    prefix=task.scope_prefix(root)
-    actual=set(task.git(task.repo_root(root),"diff","--cached","--name-only","-z").split("\0"))-{""}
-    if actual!={prefix+p for p in paths}:raise ValueError("Staged path set differs from approved changes")
-    subprocess.run(["git","diff","--cached","--check"],cwd=root,check=True,capture_output=True)
-    subprocess.run(["git","commit","-m",message],cwd=root,check=True,capture_output=True)
+    try:
+        subprocess.run(["git","add","--",*paths],cwd=root,check=True,capture_output=True)
+        prefix=task.scope_prefix(root)
+        actual=set(task.git(task.repo_root(root),"diff","--cached","--name-only","-z").split("\0"))-{""}
+        if actual!={prefix+p for p in paths}:raise ValueError("Staged path set differs from approved changes")
+        if check:check_whitespace(root)
+        subprocess.run(["git","commit","-m",message],cwd=root,check=True,capture_output=True)
+    except Exception:
+        # Nothing was staged before this call, so this restores the index for --resume.
+        subprocess.run(["git","reset","-q","--",*paths],cwd=root,capture_output=True)
+        raise
     if not task.clean(root):raise ValueError("Commit left unexpected dirty worktree")
 
 def classify(results):
@@ -144,7 +161,7 @@ def run(root,through,argv,*,max_rounds=12,max_attempts=3,timeout=900,max_seconds
         raise ValueError("All execution limits must be positive integers")
     g,c,cfg=cli.load(root)
     pending(g,through);graph.audit(g,root)
-    if os.name!="posix":raise ValueError("Foreground execution currently requires POSIX")
+    if not POSIX:raise ValueError("Foreground execution currently requires POSIX")
     lock=git_path(root,LOCK)
     log_dir=git_path(root,"dev_task_graph_runs")
     log_dir.mkdir(parents=True,exist_ok=True)
@@ -164,7 +181,7 @@ def run(root,through,argv,*,max_rounds=12,max_attempts=3,timeout=900,max_seconds
         record("stop",reason=reason,ready=ready,pending=remaining,rounds=count)
         return {"ready":ready,"reason":reason,"through":through,"pending":remaining,"rounds":count,"log":str(log)}
     try:
-        (lock/"owner.json").write_text(json.dumps({"pid":os.getpid(),"scope":task.scope_prefix(root),"log":str(log)},indent=2))
+        (lock/"owner.json").write_text(json.dumps({"pid":os.getpid(),"scope":task.scope_prefix(root),"log":str(log)},indent=2),encoding="utf-8")
         record("start",through=through,max_rounds=max_rounds,max_attempts=max_attempts,timeout=timeout,max_seconds=max_seconds)
         if task.session_path(root).exists():
             if not resume:raise ValueError("Active task exists; use --resume only after reviewing its state")
@@ -242,7 +259,11 @@ Existing scoped changes: {", ".join(sorted(paths)) or "none"}
                 previous="Incomplete outcome: "+str(e)
                 record("retry",node=key,reason=previous)
                 continue
-            commit_paths(root,paths,"task "+key+": "+status+" implementation evidence")
+            try:commit_paths(root,paths,"task "+key+": "+status+" implementation evidence",check=True)
+            except WhitespaceError as e:
+                previous="Whitespace errors or conflict markers; fix them and update the report: "+str(e)
+                record("retry",node=key,reason=previous)
+                continue
             task.finish(root,g,c,s,status,report,"Supervisor recorded worker acceptance outcomes (self-reported evidence)")
             expected={task.GRAPH,*cli.VIEWS}
             changed=task.changed(root,task.git(root,"rev-parse","HEAD").strip())

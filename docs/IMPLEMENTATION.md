@@ -77,3 +77,18 @@ Observed local verification:
 
 See ORCHESTRATOR.md for opt-in usage, local commit authorization,
 POSIX process cleanup limitations, budget semantics and recovery.
+
+## Unreleased: locale, atomicity and recovery fixes (2026-12-26)
+
+- Files, Git output and CLI output are always UTF-8. Previously, on a cp949
+  Windows locale, brief and begin exited with an error and finish always
+  rejected the report.
+- init, planning changes, render and finish prepare all content before
+  writing, and restore already replaced files if a later write fails.
+- The supervisor retries whitespace errors and unstages a rejected commit,
+  so --resume keeps working.
+
+Observed on Windows 11 with a cp949 locale, Python 3.14 and 3.15: 28 tests,
+15 passed and 13 skipped (they launch a real worker and require POSIX).
+The POSIX worker itself was not rerun for this change; the CI workflow
+covers it on Linux once pushed.

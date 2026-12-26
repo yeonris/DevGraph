@@ -66,7 +66,7 @@ def waiting(g,n):
 def audit(g,root):
     validate(g)
     checked=set()
-    prefix=subprocess.check_output(["git","rev-parse","--show-prefix"],cwd=root,text=True).strip()
+    prefix=subprocess.check_output(["git","rev-parse","--show-prefix"],cwd=root,encoding="utf-8").strip()
     for n in g["nodes"]:
         for e in n["evidence"]:
             k=(e["commit"],e["report"])
@@ -232,16 +232,34 @@ def render_svg(g):
     svg.append("</g></svg>")
     return "\n".join(svg)+"\n"
 
-def write(path,text):
-    with tempfile.NamedTemporaryFile(mode="w",encoding="utf-8",dir=path.parent,delete=False) as f:
-        f.write(text);name=f.name
-    Path(name).replace(path)
+def dumps(value):
+    return json.dumps(value,indent=2,ensure_ascii=False)+"\n"
 
-def render(g,root):
-    write(root/"docs/DEVELOPMENT_GRAPH.md",render_md(g))
-    write(root/"tracking/index.html",render_html(g))
-    write(root/"tracking/tree.svg",render_svg(g))
-    if (root/"tracking/contracts.json").is_file():
-        from .task_directive import brief
-        c=json.loads((root/"tracking/contracts.json").read_text())
-        write(root/"docs/NEXT_TASK.md",brief(g,c))
+def write(path,text):
+    name=None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w",encoding="utf-8",dir=path.parent,delete=False) as f:
+            name=f.name;f.write(text)
+        Path(name).replace(path)
+    except BaseException:
+        if name:Path(name).unlink(missing_ok=True)
+        raise
+
+def write_all(root,files):
+    """Write related files; restore the ones already replaced if a later write fails."""
+    old={p:(root/p).read_bytes() if (root/p).exists() else None for p in files}
+    done=[]
+    try:
+        for p,text in files.items():
+            write(root/p,text);done.append(p)
+    except BaseException:
+        for p in done:
+            if old[p] is None:(root/p).unlink(missing_ok=True)
+            else:(root/p).write_bytes(old[p])
+        raise
+
+def views(g,c):
+    """Render every generated view in memory, before any file is touched."""
+    from .task_directive import NEXT,brief
+    return {"docs/DEVELOPMENT_GRAPH.md":render_md(g),NEXT:brief(g,c),
+            "tracking/index.html":render_html(g),"tracking/tree.svg":render_svg(g)}

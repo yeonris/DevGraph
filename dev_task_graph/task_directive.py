@@ -19,13 +19,13 @@ OUTCOMES={"PASS","FAIL","NOT_RUN"}
 REPORT=re.compile(r"docs/RUN_[A-Za-z0-9_-]+\.md")
 
 def read(root,rel):
-    return json.loads((root/rel).read_text())
+    return json.loads((root/rel).read_text(encoding="utf-8"))
 
 def digest(value):
     return hashlib.sha256(json.dumps(value,sort_keys=True,separators=(",",":")).encode()).hexdigest()
 
 def git(root,*args):
-    return subprocess.check_output(["git",*args],cwd=root,text=True)
+    return subprocess.check_output(["git",*args],cwd=root,encoding="utf-8")
 
 def repo_root(root):
     return Path(git(root,"rev-parse","--show-toplevel").strip()).resolve()
@@ -39,7 +39,7 @@ def session_path(root):
     return (root/p).resolve() if not p.is_absolute() else p
 
 def read_session(root):
-    return json.loads(session_path(root).read_text())
+    return json.loads(session_path(root).read_text(encoding="utf-8"))
 
 def clean(root):
     return not git(repo_root(root),"status","--porcelain","--untracked-files=all").strip()
@@ -194,7 +194,7 @@ def finish(root,g,c,s,status,report,note):
     graph.change(g,s["node"],status,summary,[{"commit":head,"report":report}])
     g["events"][-1]["acceptance"]=results
     graph.audit(g,root)
-    graph.write(root/GRAPH,json.dumps(g,indent=2)+"\n")
-    graph.render(g,root)
+    # Render first: a failure must leave the graph and active session unchanged.
+    graph.write_all(root,{GRAPH:graph.dumps(g),**graph.views(g,c)})
     session_path(root).unlink()
     return s["node"]

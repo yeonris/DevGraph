@@ -58,6 +58,8 @@ worker with unrestricted permissions could take external actions.
    Audit actual Git changes against the pre-invocation baseline.
 5. If a successful process exit lacks a fresh, usable acceptance report,
    retry the same task, bounded by the configured attempt limits.
+   Whitespace errors or conflict markers (`git diff --check`) are also
+   returned to the worker as a bounded retry.
 6. A valid outcome is committed locally by the supervisor, then the
    existing finish function records acceptance evidence and regenerates
    the graph and views. Commit these graph changes separately.
@@ -103,7 +105,9 @@ An early exit without evidence preserves the active task and scoped edits.
 Inspect the files and local run log, then repeat the command with --resume
 to continue an active, uncommitted task. The supervisor refuses resumed
 sessions if HEAD changed, staging is nonempty, or changes are out of scope.
-It never resets, stashes, deletes or rolls back user work. If a Git hook,
+It never stashes, deletes or rolls back file contents. If its own commit is
+rejected (for example by a Git hook), it unstages only the files it had just
+staged, so the task can be resumed after the cause is fixed. If an
 interrupted commit, unexpected scope change or partial finalization leaves
 an ambiguous state, reconcile it manually before another execution.
 
