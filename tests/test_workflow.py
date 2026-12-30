@@ -25,11 +25,12 @@ class ConfigTest(unittest.TestCase):
 """
 
 class Fixture(unittest.TestCase):
+    init_options=()
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.repo=Path(self.tmp.name)/"repo";self.repo.mkdir()
-        git(self.repo,"init","-q");git(self.repo,"config","user.name","Fixture");git(self.repo,"config","user.email","fixture@example.invalid")
+        git(self.repo,"init","-q",*self.init_options);git(self.repo,"config","user.name","Fixture");git(self.repo,"config","user.email","fixture@example.invalid")
         self.root=self.repo/"project";self.root.mkdir()
         (self.root/"README.md").write_text("Example test project",encoding="utf-8")
         (self.root/"AGENTS.md").write_text("# Existing instructions\nPreserve me.\n",encoding="utf-8")
@@ -50,8 +51,7 @@ class Fixture(unittest.TestCase):
     def write_test(self):
         (self.root/"tests").mkdir();(self.root/"tests/test_config.py").write_text(CONFIG_TEST,encoding="utf-8")
 
-class Workflow(Fixture):
-    def test_end_to_end_and_resume(self):
+    def check_workflow(self):
         self.initialize()
         self.assertIn("P01.01",self.call("next"))
         self.assertIn("P01.01",self.call("begin"))
@@ -73,6 +73,21 @@ class Workflow(Fixture):
         self.call("begin",success=False) # graph not yet committed
         self.commit("outcome")
         self.call("begin")
+
+class Workflow(Fixture):
+    def test_end_to_end_and_resume(self):
+        self.check_workflow()
+    def test_evidence_commit_format(self):
+        self.initialize()
+        data=json.loads((self.root/"tracking/graph.json").read_text(encoding="utf-8"))
+        with patch.object(graph,"PRIORITY",data["priority"]):
+            for commit in ("a"*7,"a"*40,"a"*64):
+                data["nodes"][0]["evidence"]=[{"commit":commit,"report":"docs/RUN_test.md"}]
+                graph.validate(data)
+            for commit in ("a"*6,"a"*41,"a"*63,"a"*65,"z"*64):
+                data["nodes"][0]["evidence"]=[{"commit":commit,"report":"docs/RUN_test.md"}]
+                with self.assertRaisesRegex(ValueError,"Invalid evidence"):
+                    graph.validate(data)
     def test_dirty_scope_and_tampering(self):
         self.initialize()
         p=self.repo/"other/file.py"
@@ -183,3 +198,10 @@ class LocaleIndependence(Fixture):
         saved=(self.root/task.GRAPH).read_text(encoding="utf-8")
         self.assertIn(note,saved);self.assertIn("확인",saved)
         self.assertIn(data["mission"],(self.root/task.NEXT).read_text(encoding="utf-8"))
+
+class Sha256Workflow(Fixture):
+    init_options=("--object-format=sha256",)
+    def test_full_sha256_evidence(self):
+        self.check_workflow()
+        data=json.loads((self.root/"tracking/graph.json").read_text(encoding="utf-8"))
+        self.assertEqual(data["nodes"][0]["evidence"][0]["commit"],git(self.repo,"rev-parse","HEAD^"))

@@ -33,7 +33,7 @@ def validate(g):
         if n["status"] in {"verified","failed","implemented"} and not n["evidence"]:
             raise ValueError("Missing evidence "+k)
         for e in n["evidence"]:
-            if not re.fullmatch(r"[0-9a-f]{7,40}",e["commit"]) or not re.fullmatch(r"(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.md",e["report"]):
+            if not re.fullmatch(r"(?:[0-9a-f]{7,40}|[0-9a-f]{64})",e["commit"]) or not re.fullmatch(r"(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.md",e["report"]):
                 raise ValueError("Invalid evidence "+k)
     visiting=set(); done=set()
     def visit(k):
